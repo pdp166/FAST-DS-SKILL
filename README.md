@@ -108,21 +108,6 @@ Form 4 (immunity certificate — you're done! ✅)
 - For recent AYs where **revised returns** are still possible, consider filing a revised ITR instead — it's **free** vs paying FADS tax
 - Once Form 2 is issued by the IT department, the declaration is **final**
 
-## Installation
-
-### Manual Install
-```
-Copy fads-2026.json → ~/.scout/m-skills/fads-2026.json
-```
-
-On Windows, the full path is:
-```
-C:\Users\<YourUsername>\.scout\m-skills\fads-2026.json
-```
-
-### Verify Installation
-Open Microsoft Scout and type `/fads-2026`. The skill should activate and begin the document collection phase.
-
 ## References
 
 - [FADS 2026 on Income Tax Portal](https://www.incometax.gov.in)
