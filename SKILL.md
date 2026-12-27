@@ -3,7 +3,6 @@ name: "fads-2026"
 description: "Compute FADS 2026 (Foreign Assets of Small Taxpayers Disclosure Scheme / FAST-DS) values for Indian taxpayers with unreported foreign assets. Guides through document collection, eligibility analysis, asset valuation, undisclosed income computation, and generates form-ready data for filing on the Income Tax portal. FAQs: https://www.incometaxindia.gov.in/documents/81799/15520974/FAST-DS-FAQs.pdf and https://www.incometaxindia.gov.in/documents/d/guest/supplementary-faqs-fast-ds-pdf"
 ---
 
-
 # FADS 2026 / FAST-DS Computation Skill
 
 ## Overview
@@ -386,4 +385,3 @@ Prepare a ZIP file containing:
 4. Only ONE Form 1 can be filed (Q84) — but can be refiled before Form 2 is issued
 5. Once Form 2 is issued, the declaration is final
 6. For AYs where revised returns are still possible (within time limit), consider filing revised ITR instead of FADS — it's FREE vs paying FADS tax
-

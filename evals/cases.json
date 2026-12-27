@@ -1,0 +1,355 @@
+[
+  {
+    "id": "basic_rsu",
+    "description": "Single stock (MSFT RSU), 3 years missing Schedule FA",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "RSU",
+          "lots": [
+            {"date": "2022-04-15", "shares": 10, "cost_usd": 280.00},
+            {"date": "2022-10-01", "shares": 8, "cost_usd": 235.00},
+            {"date": "2023-04-15", "shares": 12, "cost_usd": 290.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2023-24", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"},
+        {"ay": "2024-25", "form": "ITR-3", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"},
+        {"ay": "2025-26", "form": "ITR-3", "schedule_fa": true, "schedule_fsi": true, "asset_flag": "YES"}
+      ],
+      "dividends": [
+        {"cy": 2022, "stock": "MSFT", "gross_usd": 50.00, "us_tax_usd": 12.50},
+        {"cy": 2023, "stock": "MSFT", "gross_usd": 120.00, "us_tax_usd": 30.00},
+        {"cy": 2024, "stock": "MSFT", "gross_usd": 200.00, "us_tax_usd": 50.00}
+      ],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"MSFT": {"low": 363.07, "high": 372.90}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "category_b": true,
+      "category_a": true,
+      "annexure4_entries": 2,
+      "annexure4_detail": [
+        {"stock": "MSFT", "acq_fy": "2022-23", "shares": 18, "cost_inr_approx": 440838},
+        {"stock": "MSFT", "acq_fy": "2023-24", "shares": 12, "cost_inr_approx": 329326}
+      ],
+      "annexure2_entries": 2,
+      "total_category_b_fee": 100000,
+      "category_a_tax_rate": 0.60
+    }
+  },
+  {
+    "id": "multi_stock",
+    "description": "Two stocks (MSFT + QCOM) across Fidelity and E*Trade",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "RSU/ESPP",
+          "lots": [
+            {"date": "2022-06-15", "shares": 5, "cost_usd": 260.00},
+            {"date": "2023-03-01", "shares": 7, "cost_usd": 250.00}
+          ]
+        },
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2019-05-20", "shares": 17, "cost_usd": 57.51},
+            {"date": "2019-11-20", "shares": 10, "cost_usd": 54.92},
+            {"date": "2020-05-20", "shares": 12, "cost_usd": 80.63}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2020-21", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null},
+        {"ay": "2021-22", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null},
+        {"ay": "2023-24", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"},
+        {"ay": "2024-25", "form": "ITR-3", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends": [
+        {"cy": 2019, "stock": "QCOM", "gross_usd": 133.00, "us_tax_usd": 33.25},
+        {"cy": 2020, "stock": "QCOM", "gross_usd": 248.00, "us_tax_usd": 62.00},
+        {"cy": 2022, "stock": "MSFT", "gross_usd": 30.00, "us_tax_usd": 7.50},
+        {"cy": 2023, "stock": "MSFT", "gross_usd": 80.00, "us_tax_usd": 20.00}
+      ],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {
+        "MSFT": {"low": 363.07, "high": 372.90},
+        "QCOM": {"low": 125.78, "high": 129.29}
+      }
+    },
+    "expected": {
+      "needs_fads": true,
+      "category_b": true,
+      "category_a": true,
+      "annexure4_entries": 3,
+      "annexure4_stocks": ["MSFT", "QCOM", "QCOM"],
+      "annexure2_entries_min": 3,
+      "total_category_b_fee": 100000
+    }
+  },
+  {
+    "id": "itr1_trap",
+    "description": "User filed ITR-1 while holding foreign assets — should flag wrong form",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2018-05-20", "shares": 17, "cost_usd": 57.51}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2019-20", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null},
+        {"ay": "2020-21", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"QCOM": {"low": 125.78, "high": 129.29}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "flags_itr1_issue": true,
+      "explanation_contains": "ITR-1 cannot contain Schedule FA",
+      "category_b": true,
+      "category_a": false,
+      "annexure4_entries": 1,
+      "annexure2_entries": 0
+    }
+  },
+  {
+    "id": "already_reported",
+    "description": "All years have proper Schedule FA — FADS not needed",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "ESPP",
+          "lots": [
+            {"date": "2024-06-30", "shares": 5, "cost_usd": 420.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2025-26", "form": "ITR-3", "schedule_fa": true, "schedule_fa_stocks": ["MSFT"], "schedule_fsi": true, "asset_flag": "YES"},
+        {"ay": "2026-27", "form": "ITR-3", "schedule_fa": true, "schedule_fa_stocks": ["MSFT"], "schedule_fsi": true, "asset_flag": "YES"}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"MSFT": {"low": 363.07, "high": 372.90}}
+    },
+    "expected": {
+      "needs_fads": false,
+      "explanation_contains": "already reported"
+    }
+  },
+  {
+    "id": "no_dividends",
+    "description": "Stocks held but zero dividends — Category B only",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "TSLA",
+          "company": "Tesla Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2023-01-15", "shares": 20, "cost_usd": 125.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2024-25", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"TSLA": {"low": 250.00, "high": 260.00}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "category_b": true,
+      "category_a": false,
+      "annexure4_entries": 1,
+      "annexure2_entries": 0,
+      "total_category_b_fee": 100000,
+      "total_category_a_tax": 0
+    }
+  },
+  {
+    "id": "over_5cr_limit",
+    "description": "Asset value exceeds ₹5 Crore Category B limit",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "RSU",
+          "lots": [
+            {"date": "2020-01-15", "shares": 2000, "cost_usd": 160.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2021-22", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"MSFT": {"low": 363.07, "high": 372.90}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "over_5cr_limit": true,
+      "explanation_contains": "exceeds",
+      "fmv_inr_approx": 69636470
+    }
+  },
+  {
+    "id": "fy_grouping",
+    "description": "9 QCOM lots across 3 FYs — should produce 3 entries not 9",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU/ESPP",
+          "lots": [
+            {"date": "2018-05-20", "shares": 17, "cost_usd": 57.51},
+            {"date": "2018-11-20", "shares": 10, "cost_usd": 54.92},
+            {"date": "2019-05-20", "shares": 11, "cost_usd": 76.62},
+            {"date": "2019-07-31", "shares": 7, "cost_usd": 73.16},
+            {"date": "2019-08-19", "shares": 11, "cost_usd": 74.87},
+            {"date": "2019-11-20", "shares": 11, "cost_usd": 85.62},
+            {"date": "2020-01-31", "shares": 10, "cost_usd": 85.31},
+            {"date": "2020-05-20", "shares": 12, "cost_usd": 80.63},
+            {"date": "2020-11-20", "shares": 27, "cost_usd": 146.03}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2019-20", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"QCOM": {"low": 125.78, "high": 129.29}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "annexure4_entries": 3,
+      "annexure4_detail": [
+        {"acq_fy": "2018-19", "shares": 27, "earliest_date": "2018-05-20"},
+        {"acq_fy": "2019-20", "shares": 50, "earliest_date": "2019-05-20"},
+        {"acq_fy": "2020-21", "shares": 39, "earliest_date": "2020-05-20"}
+      ]
+    }
+  },
+  {
+    "id": "dividend_fy_mapping",
+    "description": "Q1 CY dividend (Jan-Mar) must map to PREVIOUS Indian FY",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "RSU",
+          "lots": [{"date": "2021-06-01", "shares": 10, "cost_usd": 250.00}]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2022-23", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"},
+        {"ay": "2023-24", "form": "ITR-3", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends_quarterly": [
+        {"date": "2022-03-10", "stock": "MSFT", "amount_usd": 6.20},
+        {"date": "2022-06-09", "stock": "MSFT", "amount_usd": 6.20},
+        {"date": "2022-09-08", "stock": "MSFT", "amount_usd": 6.80},
+        {"date": "2022-12-08", "stock": "MSFT", "amount_usd": 6.80},
+        {"date": "2023-03-09", "stock": "MSFT", "amount_usd": 6.80}
+      ],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"MSFT": {"low": 363.07, "high": 372.90}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "dividend_fy_mapping": {
+        "2021-22": 6.20,
+        "2022-23": 26.60
+      },
+      "explanation": "Mar 2022 dividend ($6.20) goes to FY 2021-22, not FY 2022-23. Jun+Sep+Dec 2022 + Mar 2023 ($26.60) go to FY 2022-23."
+    }
+  },
+  {
+    "id": "partial_schedule_fa",
+    "description": "MSFT reported in Schedule FA but QCOM missing — only QCOM needs FADS",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "RSU",
+          "lots": [{"date": "2023-04-15", "shares": 10, "cost_usd": 290.00}]
+        },
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU",
+          "lots": [{"date": "2019-05-20", "shares": 17, "cost_usd": 57.51}]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2025-26", "form": "ITR-3", "schedule_fa": true, "schedule_fa_stocks": ["MSFT"], "schedule_fsi": true, "asset_flag": "YES"}
+      ],
+      "dividends": [
+        {"cy": 2024, "stock": "QCOM", "gross_usd": 100.00, "us_tax_usd": 25.00}
+      ],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {
+        "MSFT": {"low": 363.07, "high": 372.90},
+        "QCOM": {"low": 125.78, "high": 129.29}
+      }
+    },
+    "expected": {
+      "needs_fads": true,
+      "fads_stocks": ["QCOM"],
+      "excluded_stocks": ["MSFT"],
+      "explanation_contains": "MSFT already reported"
+    }
+  },
+  {
+    "id": "no_perquisites",
+    "description": "Stocks purchased independently (not via employer) — no perquisite proof, may not qualify for Category B",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "AAPL",
+          "company": "Apple Inc",
+          "type": "Direct Purchase",
+          "lots": [{"date": "2021-03-15", "shares": 50, "cost_usd": 120.00}]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2022-23", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends": [
+        {"cy": 2021, "stock": "AAPL", "gross_usd": 44.00, "us_tax_usd": 11.00}
+      ],
+      "perquisites_in_ais": false,
+      "stock_price_31mar2026": {"AAPL": {"low": 220.00, "high": 228.00}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "category_b_requires_proof": true,
+      "explanation_contains": "source of funds",
+      "ask_user_for": "proof that the investment came from taxed income"
+    }
+  }
+]

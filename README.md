@@ -1,6 +1,6 @@
 # FADS 2026 / FAST-DS Computation Skill
 
-A skill that helps Indian tax residents compute and prepare their **FADS 2026** (Foreign Assets of Small Taxpayers Disclosure Scheme) filing for unreported foreign assets and income.
+A Microsoft Scout skill that helps Indian tax residents compute and prepare their **FADS 2026** (Foreign Assets of Small Taxpayers Disclosure Scheme) filing for unreported foreign assets and income.
 
 ## Who Is This For?
 
