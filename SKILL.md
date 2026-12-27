@@ -1,7 +1,8 @@
 ---
 name: "fads-2026"
-description: "Compute FADS 2026 (Foreign Assets of Small Taxpayers Disclosure Scheme / FAST-DS) values for Indian taxpayers with unreported foreign assets. Guides through document collection, eligibility analysis, asset valuation, undisclosed income computation, and generates form-ready data for filing on the Income Tax portal."
+description: "Compute FADS 2026 (Foreign Assets of Small Taxpayers Disclosure Scheme / FAST-DS) values for Indian taxpayers with unreported foreign assets. Guides through document collection, eligibility analysis, asset valuation, undisclosed income computation, and generates form-ready data for filing on the Income Tax portal. FAQs: https://www.incometaxindia.gov.in/documents/81799/15520974/FAST-DS-FAQs.pdf and https://www.incometaxindia.gov.in/documents/d/guest/supplementary-faqs-fast-ds-pdf"
 ---
+
 
 # FADS 2026 / FAST-DS Computation Skill
 
@@ -10,9 +11,20 @@ This skill helps Indian tax residents compute values for filing FADS 2026 (Forei
 
 ## Key References
 - Official portal: https://www.incometax.gov.in → e-File → Income Tax Forms → FADS Form 1
-- FAQs: FAST-DS FAQs (Q1-Q50) + Supplementary FAQs (Q51-Q93) from CBDT
+- FAST-DS FAQs (Q1-Q50): https://www.incometaxindia.gov.in/documents/81799/15520974/FAST-DS-FAQs.pdf
+- Supplementary FAQs (Q51-Q93): https://www.incometaxindia.gov.in/documents/d/guest/supplementary-faqs-fast-ds-pdf
 - RBI Reference Rate for 30-Mar-2026: ₹94.6543/USD (last published rate before valuation date)
 - Valuation Date: **31 March 2026**
+
+## IMPORTANT: When You Don't Know the Answer
+If the user asks a question about FADS rules, eligibility, form filling, or any aspect of the scheme that is NOT covered in these instructions:
+1. **First**, fetch and search the official FAQs using web_fetch:
+   - https://www.incometaxindia.gov.in/documents/81799/15520974/FAST-DS-FAQs.pdf (Q1-Q50)
+   - https://www.incometaxindia.gov.in/documents/d/guest/supplementary-faqs-fast-ds-pdf (Q51-Q93)
+2. **Quote the relevant FAQ** (question number and answer) in your response
+3. **Only if the FAQs don't cover it**, say so clearly and suggest the user consult a CA or check the Income Tax portal
+
+Never guess or make up rules — always check the official FAQs first.
 
 ---
 
@@ -374,3 +386,4 @@ Prepare a ZIP file containing:
 4. Only ONE Form 1 can be filed (Q84) — but can be refiled before Form 2 is issued
 5. Once Form 2 is issued, the declaration is final
 6. For AYs where revised returns are still possible (within time limit), consider filing revised ITR instead of FADS — it's FREE vs paying FADS tax
+

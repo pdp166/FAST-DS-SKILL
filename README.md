@@ -110,10 +110,9 @@ Form 4 (immunity certificate — you're done! ✅)
 
 ## References
 
-- [FADS 2026 on Income Tax Portal](https://www.incometax.gov.in)
-- [FAST-DS FAQs (Q1-Q50)](https://www.incometax.gov.in) — CBDT official FAQ
-- [Supplementary FAQs (Q51-Q93)](https://www.incometax.gov.in) — CBDT supplementary FAQ
-- [Finance Act, 2026 — Chapter IV](https://www.incometax.gov.in) — Legal framework
+- [FADS 2026 on Income Tax Portal](https://www.incometax.gov.in) — File Form 1 here
+- [FAST-DS FAQs (Q1-Q50)](https://www.incometaxindia.gov.in/documents/81799/15520974/FAST-DS-FAQs.pdf) — CBDT official FAQ
+- [Supplementary FAQs (Q51-Q93)](https://www.incometaxindia.gov.in/documents/d/guest/supplementary-faqs-fast-ds-pdf) — CBDT supplementary FAQ
 - [RBI Reference Rates](https://www.rbi.org.in) — USD/INR exchange rates
 
 ## License
