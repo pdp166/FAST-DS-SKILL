@@ -24,10 +24,10 @@ Anyone in India who:
 
 ## Quick Start
 
-1. Copy `fads-2026.json` to `~/.scout/m-skills/` (create the folder if it doesn't exist)
-2. Open Microsoft Scout
-3. Type `/fads-2026`
-4. Follow the prompts to upload your documents
+1. Copy `fads-2026.json` to your AI assistant's custom skills folder
+2. Invoke the skill (e.g., `/fads-2026` or ask your assistant to run the FADS 2026 skill)
+3. Follow the prompts to upload your documents
+4. Review the computed values and form-ready output
 
 ## Documents You'll Need
 
