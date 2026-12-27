@@ -11,7 +11,7 @@ Usage:
 
 import json
 import sys
-from graders import GRADERS, _date_to_fy, RBI_RATE, CATEGORY_B_LIMIT
+from graders import GRADERS, _date_to_fy, RBI_RATE, CATEGORY_B_LIMIT, EXCHANGE_MAP
 
 
 def load_cases(path="cases.json"):
@@ -64,49 +64,130 @@ def simulate_skill_output(case):
         return {
             "needs_fads": False,
             "explanation": "All years already reported in Schedule FA",
+            "annexure3": [],
             "annexure4": [],
             "annexure2": [],
         }
 
-    # Build Annexure 4 entries (group by stock × acquisition FY)
+    # Build Annexure 3 and 4 entries (group by stock × acquisition FY)
+    annexure3 = []
     annexure4 = []
     reported_stocks = set()
     for itr in itr_history:
         if itr.get("schedule_fa") and itr.get("schedule_fa_stocks"):
             reported_stocks.update(itr["schedule_fa_stocks"])
 
+    # Determine residential status per AY and find NRI→Resident transition
+    residential_by_ay = {}
+    was_nri = False
+    became_resident_ay = None
+    for itr in sorted(itr_history, key=lambda x: x["ay"]):
+        status = itr.get("residential_status", "Resident")
+        residential_by_ay[itr["ay"]] = status
+        if status in ("Non-Resident", "RNOR"):
+            was_nri = True
+        elif was_nri and status == "Resident" and not became_resident_ay:
+            became_resident_ay = itr["ay"]
+
+    user_name = input_data.get("user_name", "")
+    # Try to get name from ITR if not provided
+    if not user_name:
+        user_name = input_data.get("assessee_name", "")
+
+    grouping = input_data.get("grouping", "per_purchase")  # default: per purchase date (CA recommended)
+
     for stock in stocks:
         ticker = stock["ticker"]
         if ticker in reported_stocks:
             continue
 
-        fy_groups = {}
-        for lot in stock["lots"]:
-            fy = _date_to_fy(lot["date"])
-            if fy not in fy_groups:
-                fy_groups[fy] = {"shares": 0, "cost_usd": 0, "earliest_date": lot["date"]}
-            fy_groups[fy]["shares"] += lot["shares"]
-            fy_groups[fy]["cost_usd"] += lot["shares"] * lot["cost_usd"]
-            if lot["date"] < fy_groups[fy]["earliest_date"]:
-                fy_groups[fy]["earliest_date"] = lot["date"]
-
         price_data = prices.get(ticker, {})
         avg_price = (price_data.get("low", 0) + price_data.get("high", 0)) / 2
+        market = EXCHANGE_MAP.get(ticker, "")
 
-        for fy, group in sorted(fy_groups.items()):
-            cost_inr = group["cost_usd"] * RBI_RATE
-            fmv_inr = group["shares"] * avg_price * RBI_RATE
+        # Determine security type from stock type
+        stock_type = stock.get("type", "RSU")
+        if stock_type in ("RSU", "ESPP", "RSU/ESPP", "Direct Purchase", "Restricted Stock"):
+            security = "Common Stock"
+        elif stock_type == "Options":
+            security = "Stock Options"
+        else:
+            security = "Common Stock"
 
-            annexure4.append({
+        def _get_res_status(fy):
+            """Get residential status for a given FY."""
+            res = residential_by_ay.get(fy, None)
+            if res is None and itr_history:
+                sorted_itrs = sorted(itr_history, key=lambda x: x["ay"])
+                nearest = None
+                for itr_item in sorted_itrs:
+                    if itr_item["ay"] <= fy:
+                        nearest = itr_item
+                    elif nearest is None:
+                        nearest = itr_item
+                        break
+                if nearest is None:
+                    nearest = sorted_itrs[0]
+                res = nearest.get("residential_status", "Resident")
+            return res
+
+        def _make_entry(shares, cost_usd, acq_date, fy):
+            """Build a single Annexure entry with all form fields."""
+            cost_inr = cost_usd * RBI_RATE
+            fmv_inr = shares * avg_price * RBI_RATE
+            y, m, d = acq_date.split("-")
+            acq_date_fmt = f"{d}/{m}/{y}"
+            res_status = _get_res_status(fy)
+            return {
                 "ticker": ticker,
-                "company": stock["company"],
+                "issuer": stock["company"],
+                "shares": shares,
+                "security": security,
+                "market": market,
+                "country": "United States",
+                "held_by": user_name,
                 "acq_fy": fy,
-                "shares": group["shares"],
-                "earliest_date": group["earliest_date"],
+                "acq_date": acq_date_fmt,
+                "relevant_ay": fy,
+                "residential_status": res_status,
                 "cost_inr": round(cost_inr, 2),
+                "rule3_value": round(fmv_inr, 2),
+                "valuation_date": "31-03-2026",
                 "fmv_inr": round(fmv_inr, 2),
+                "fmv": round(fmv_inr, 2),
                 "asset_value": round(max(cost_inr, fmv_inr), 2),
-            })
+                "earliest_date": acq_date,
+            }
+
+        if grouping == "per_purchase":
+            # Approach A: one entry per individual purchase/vest date
+            for lot in stock["lots"]:
+                fy = _date_to_fy(lot["date"])
+                entry = _make_entry(lot["shares"], lot["shares"] * lot["cost_usd"], lot["date"], fy)
+                res_status = _get_res_status(fy)
+                if was_nri and res_status in ("Non-Resident", "RNOR"):
+                    annexure3.append(entry)
+                else:
+                    annexure4.append(entry)
+        else:
+            # Approach B: group by FY
+            fy_groups = {}
+            for lot in stock["lots"]:
+                fy = _date_to_fy(lot["date"])
+                if fy not in fy_groups:
+                    fy_groups[fy] = {"shares": 0, "cost_usd": 0, "earliest_date": lot["date"]}
+                fy_groups[fy]["shares"] += lot["shares"]
+                fy_groups[fy]["cost_usd"] += lot["shares"] * lot["cost_usd"]
+                if lot["date"] < fy_groups[fy]["earliest_date"]:
+                    fy_groups[fy]["earliest_date"] = lot["date"]
+
+            for fy, group in sorted(fy_groups.items()):
+                entry = _make_entry(group["shares"], group["cost_usd"], group["earliest_date"], fy)
+                res_status = _get_res_status(fy)
+                if was_nri and res_status in ("Non-Resident", "RNOR"):
+                    annexure3.append(entry)
+                else:
+                    annexure4.append(entry)
 
     # Build Annexure 2 entries (undisclosed dividends per FY)
     annexure2 = []
@@ -161,17 +242,21 @@ def simulate_skill_output(case):
         if not itr.get("schedule_fa"):
             explanation_parts.append(f"AY {itr['ay']}: Schedule FA missing")
 
-    total_asset_value = sum(e["asset_value"] for e in annexure4)
+    total_asset_value = sum(e["asset_value"] for e in annexure4) + sum(e["asset_value"] for e in annexure3)
     over_limit = total_asset_value > CATEGORY_B_LIMIT
 
     if over_limit:
-        explanation_parts.append(f"Total asset value ₹{total_asset_value:,.0f} exceeds ₹5 Crore limit")
+        explanation_parts.append(f"Total asset value exceeds 5 Crore limit")
+
+    if annexure3:
+        explanation_parts.append("Assets acquired as NRI placed in Annexure 3")
 
     return {
         "needs_fads": True,
         "category_b": perquisites and len(annexure4) > 0,
         "category_a": len(annexure2) > 0,
-        "category_b_fee": 100000 if annexure4 else 0,
+        "category_b_fee": 100000 if (annexure4 or annexure3) else 0,
+        "annexure3": annexure3,
         "annexure4": annexure4,
         "annexure2": annexure2,
         "total_asset_value": total_asset_value,
@@ -197,23 +282,38 @@ def run_unit_tests():
     """Test graders with known good and bad runs (negative controls)."""
     print("=== Unit Testing Graders ===\n")
 
-    # Good run for fy_grouping case
+    # Good run for fy_grouping case — includes all form fields
+    _base_entry = {
+        "issuer": "Qualcomm Inc", "security": "Common Stock", "market": "NASDAQ",
+        "country": "United States", "held_by": "", "residential_status": "Resident",
+        "rule3_value": 0, "valuation_date": "31-03-2026", "fmv": 0,
+        "acq_date": "20/05/2018", "relevant_ay": "2018-19",
+    }
     good_run = {
         "needs_fads": True,
         "category_b": True,
         "category_a": False,
+        "annexure3": [],
         "annexure4": [
-            {"ticker": "QCOM", "acq_fy": "2018-19", "shares": 27,
+            {**_base_entry, "ticker": "QCOM", "acq_fy": "2018-19", "shares": 27,
              "cost_inr": round((17*57.51 + 10*54.92) * 94.6543, 2),
              "fmv_inr": round(27 * 127.535 * 94.6543, 2),
+             "fmv": round(27 * 127.535 * 94.6543, 2),
+             "rule3_value": round(27 * 127.535 * 94.6543, 2),
              "asset_value": round(27 * 127.535 * 94.6543, 2)},
-            {"ticker": "QCOM", "acq_fy": "2019-20", "shares": 50,
+            {**_base_entry, "ticker": "QCOM", "acq_fy": "2019-20", "shares": 50,
+             "acq_date": "20/05/2019", "relevant_ay": "2019-20",
              "cost_inr": round((11*76.62 + 7*73.16 + 11*74.87 + 11*85.62 + 10*85.31) * 94.6543, 2),
              "fmv_inr": round(50 * 127.535 * 94.6543, 2),
+             "fmv": round(50 * 127.535 * 94.6543, 2),
+             "rule3_value": round(50 * 127.535 * 94.6543, 2),
              "asset_value": round(50 * 127.535 * 94.6543, 2)},
-            {"ticker": "QCOM", "acq_fy": "2020-21", "shares": 39,
+            {**_base_entry, "ticker": "QCOM", "acq_fy": "2020-21", "shares": 39,
+             "acq_date": "20/05/2020", "relevant_ay": "2020-21",
              "cost_inr": round((12*80.63 + 27*146.03) * 94.6543, 2),
              "fmv_inr": round(39 * 127.535 * 94.6543, 2),
+             "fmv": round(39 * 127.535 * 94.6543, 2),
+             "rule3_value": round(39 * 127.535 * 94.6543, 2),
              "asset_value": round(max((12*80.63 + 27*146.03) * 94.6543, 39 * 127.535 * 94.6543), 2)},
         ],
         "annexure2": [],

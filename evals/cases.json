@@ -32,7 +32,7 @@
       "needs_fads": true,
       "category_b": true,
       "category_a": true,
-      "annexure4_entries": 2,
+      "annexure4_entries": 3,
       "annexure4_detail": [
         {"stock": "MSFT", "acq_fy": "2022-23", "shares": 18, "cost_inr_approx": 440838},
         {"stock": "MSFT", "acq_fy": "2023-24", "shares": 12, "cost_inr_approx": 329326}
@@ -89,8 +89,8 @@
       "needs_fads": true,
       "category_b": true,
       "category_a": true,
-      "annexure4_entries": 3,
-      "annexure4_stocks": ["MSFT", "QCOM", "QCOM"],
+      "annexure4_entries": 5,
+      "annexure4_stocks": ["MSFT", "MSFT", "QCOM", "QCOM", "QCOM"],
       "annexure2_entries_min": 3,
       "total_category_b_fee": 100000
     }
@@ -240,6 +240,7 @@
       ],
       "dividends": [],
       "perquisites_in_ais": true,
+      "grouping": "per_fy",
       "stock_price_31mar2026": {"QCOM": {"low": 125.78, "high": 129.29}}
     },
     "expected": {
@@ -350,6 +351,203 @@
       "category_b_requires_proof": true,
       "explanation_contains": "source of funds",
       "ask_user_for": "proof that the investment came from taxed income"
+    }
+  },
+  {
+    "id": "nri_turned_resident",
+    "description": "NRI who became resident — assets acquired as NRI should go in Annexure 3",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "GOOGL",
+          "company": "Alphabet Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2018-03-15", "shares": 20, "cost_usd": 1050.00},
+            {"date": "2019-09-15", "shares": 15, "cost_usd": 1220.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2019-20", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO", "residential_status": "Non-Resident"},
+        {"ay": "2020-21", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO", "residential_status": "RNOR"},
+        {"ay": "2021-22", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO", "residential_status": "Resident"},
+        {"ay": "2022-23", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO", "residential_status": "Resident"}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "user_name": "Rahul Sharma",
+      "stock_price_31mar2026": {"GOOGL": {"low": 155.00, "high": 162.00}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "uses_annexure_3": true,
+      "annexure3_entries": 2,
+      "annexure4_entries": 0,
+      "explanation_contains": "acquired as NRI"
+    }
+  },
+  {
+    "id": "form_fields_complete",
+    "description": "Verify all FADS form fields are populated in the output",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "RSU",
+          "lots": [
+            {"date": "2025-02-28", "shares": 7.88, "cost_usd": 392.50}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2025-26", "form": "ITR-3", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO", "residential_status": "Resident"}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "user_name": "Pradeep Powduri",
+      "stock_price_31mar2026": {"MSFT": {"low": 363.07, "high": 372.90}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "annexure4_entries": 1,
+      "form_fields": {
+        "issuer": "Microsoft Corporation",
+        "shares": 7.88,
+        "security": "Common Stock",
+        "market": "NASDAQ",
+        "country": "United States",
+        "held_by": "Pradeep Powduri",
+        "acq_date": "28/02/2025",
+        "relevant_ay": "2024-25",
+        "residential_status": "Resident",
+        "valuation_date": "31-03-2026"
+      }
+    }
+  },
+  {
+    "id": "per_purchase_default",
+    "description": "Default output: one entry per purchase date (Approach A — CA recommended)",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2019-01-15", "shares": 5, "cost_usd": 55.00},
+            {"date": "2019-04-20", "shares": 3, "cost_usd": 70.00},
+            {"date": "2019-11-10", "shares": 3, "cost_usd": 80.00}
+          ]
+        },
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "ESPP",
+          "lots": [
+            {"date": "2019-12-15", "shares": 5, "cost_usd": 150.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2019-20", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null},
+        {"ay": "2020-21", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "grouping": "per_purchase",
+      "stock_price_31mar2026": {
+        "QCOM": {"low": 125.78, "high": 129.29},
+        "MSFT": {"low": 363.07, "high": 372.90}
+      }
+    },
+    "expected": {
+      "needs_fads": true,
+      "annexure4_entries": 4,
+      "annexure4_detail": [
+        {"ticker": "QCOM", "acq_date": "15/01/2019", "shares": 5},
+        {"ticker": "QCOM", "acq_date": "20/04/2019", "shares": 3},
+        {"ticker": "QCOM", "acq_date": "10/11/2019", "shares": 3},
+        {"ticker": "MSFT", "acq_date": "15/12/2019", "shares": 5}
+      ]
+    }
+  },
+  {
+    "id": "consolidated_by_fy",
+    "description": "User opts to consolidate by FY (Approach B) — same data as per_purchase_default",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2019-01-15", "shares": 5, "cost_usd": 55.00},
+            {"date": "2019-04-20", "shares": 3, "cost_usd": 70.00},
+            {"date": "2019-11-10", "shares": 3, "cost_usd": 80.00}
+          ]
+        },
+        {
+          "ticker": "MSFT",
+          "company": "Microsoft Corporation",
+          "type": "ESPP",
+          "lots": [
+            {"date": "2019-12-15", "shares": 5, "cost_usd": 150.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2019-20", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null},
+        {"ay": "2020-21", "form": "ITR-2", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "grouping": "per_fy",
+      "stock_price_31mar2026": {
+        "QCOM": {"low": 125.78, "high": 129.29},
+        "MSFT": {"low": 363.07, "high": 372.90}
+      }
+    },
+    "expected": {
+      "needs_fads": true,
+      "annexure4_entries": 3,
+      "annexure4_detail": [
+        {"ticker": "QCOM", "acq_fy": "2018-19", "shares": 5},
+        {"ticker": "QCOM", "acq_fy": "2019-20", "shares": 6},
+        {"ticker": "MSFT", "acq_fy": "2019-20", "shares": 5}
+      ]
+    }
+  },
+  {
+    "id": "same_total_both_approaches",
+    "description": "Total cost and total asset value must be identical regardless of grouping approach",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2019-01-15", "shares": 5, "cost_usd": 55.00},
+            {"date": "2019-04-20", "shares": 3, "cost_usd": 70.00},
+            {"date": "2019-11-10", "shares": 3, "cost_usd": 80.00}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2019-20", "form": "ITR-1", "schedule_fa": false, "schedule_fsi": false, "asset_flag": null}
+      ],
+      "dividends": [],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"QCOM": {"low": 125.78, "high": 129.29}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "total_shares": 11,
+      "total_cost_usd": 925.0,
+      "total_cost_inr_approx": 68624,
+      "grouping_invariant": true
     }
   }
 ]

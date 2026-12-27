@@ -6,7 +6,7 @@ description: "Compute FADS 2026 (Foreign Assets of Small Taxpayers Disclosure Sc
 # FADS 2026 / FAST-DS Computation Skill
 
 ## Overview
-This skill helps Indian tax residents compute values for filing FADS 2026 (Foreign Assets of Small Taxpayers Disclosure Scheme) under Chapter IV of Finance Act, 2026 and Rule 5 of FADS Rules 2026. Deadline: **31 December 2026**.
+This skill helps Indian taxpayers (residents, RNOR, and NRIs who became residents) compute values for filing FADS 2026 (Foreign Assets of Small Taxpayers Disclosure Scheme) under Chapter IV of Finance Act, 2026 and Rule 5 of FADS Rules 2026. Deadline: **31 December 2026**.
 
 ## Key References
 - Official portal: https://www.incometax.gov.in → e-File → Income Tax Forms → FADS Form 1
@@ -36,7 +36,7 @@ Ask: "Please share your ITR JSON files for all available assessment years. These
 
 Required for each AY:
 - ITR JSON files (AY 2019-20 through AY 2026-27, whatever is available)
-- Need to check: Which form (ITR-1/2/3), Schedule FA presence, Schedule FSI, AssetOutIndiaFlag
+- Need to check: Which form (ITR-1/2/3), Schedule FA presence, Schedule FSI, AssetOutIndiaFlag, ResidentialStatus
 
 ### Stage 2 — Foreign Brokerage Documents
 Ask: "Please share your foreign brokerage documents:"
@@ -56,8 +56,10 @@ Ask: "Please share your AIS (Annual Information Statement) PDFs or JSONs from th
 Ask the user:
 1. "Do you hold any other foreign assets? (bank accounts, property, crypto, etc.)"
 2. "What is your PAN number?" (needed for form filling)
-3. "Were your foreign stocks acquired via employer stock plans (RSU/ESPP)? If yes, which company?"
-4. "What are the stock tickers for your foreign holdings?" (e.g., MSFT, QCOM, GOOGL, AMZN)
+3. "What is your full name as it appears on your PAN card?" (for 'Held By' field)
+4. "Were your foreign stocks acquired via employer stock plans (RSU/ESPP)? If yes, which company?"
+5. "What are the stock tickers for your foreign holdings?" (e.g., MSFT, QCOM, GOOGL, AMZN)
+6. "Were you an NRI at any point when you acquired these assets? If yes, in which years?"
 
 ---
 
@@ -71,16 +73,19 @@ Extract:
 - ITR Form type (ITR-1, ITR-2, ITR-3, etc.)
 - Total Income
 - AssetOutIndiaFlag (YES/NO)
+- ResidentialStatus (Resident / Non-Resident / RNOR)
 - ScheduleFA (present or absent, and entries if present)
 - ScheduleFSI (present or absent, amounts if present)
 - DividendGross / DividendInc amounts
 - Any DTAA relief claimed (u/s 90/91)
+- Assessee name (for 'Held By' field)
 ```
 
 **Critical checks:**
 - ITR-1 (SAHAJ) CANNOT contain Schedule FA — if user filed ITR-1 while holding foreign assets, that's a gap
 - If AssetOutIndiaFlag = "NO" but user held foreign assets → Schedule FA was not filed
 - Compare declared dividends vs actual foreign dividends (from 1042-S)
+- If ResidentialStatus changed from Non-Resident to Resident → check Annexure 3 applicability
 
 ### Step 2.2 — Parse Brokerage Documents
 For Year-End Reports / Client Statements:
@@ -108,7 +113,7 @@ Extract per lot:
 - Acquisition date
 - Number of shares
 - Cost basis per share (USD)
-- Type (RSU/ESPP/Purchase)
+- Type (RSU/ESPP/Purchase) → maps to Security type
 - Grant ID if available
 ```
 
@@ -123,16 +128,38 @@ Extract:
 
 **Key insight:** If AIS shows perquisites u/s 17(2) from the employer, it proves the stock acquisition income was ALREADY TAXED as salary → qualifies for **Category B** (₹1L flat fee) instead of Category A (60% tax).
 
+### Step 2.4 — Auto-Derive Form Fields
+The following fields should be automatically derived — do NOT ask the user for these:
+
+| Field | How to Derive |
+|-------|--------------|
+| **Issuer** | Company name from brokerage docs (e.g., "Microsoft Corporation") |
+| **Security Type** | From lot type: RSU/ESPP → "Common Stock", Direct purchase → "Common Stock", Options → "Stock Options" |
+| **Market** | From ticker: look up stock exchange. Common mappings: MSFT→NASDAQ, QCOM→NASDAQ, GOOGL→NASDAQ, AAPL→NASDAQ, AMZN→NASDAQ, META→NASDAQ, TSLA→NASDAQ, ORCL→NYSE, IBM→NYSE. If unknown, search online. |
+| **Country** | From brokerage location, typically "United States" for US brokerages |
+| **Held By** | User's full name from ITR JSON (AssesseeName) or PAN records |
+| **Residential Status** | From ITR JSON ResidentialStatus field for the relevant AY |
+
+**Only ask the user** if the field cannot be derived from any provided document.
+
 ---
 
 ## PHASE 3: Eligibility & Category Determination
 
 ### FADS Eligibility Criteria
 The user is eligible if ALL of the following are true:
-1. Indian tax resident
+1. Indian tax resident (or was resident in the relevant years)
 2. Holds/held foreign assets not reported in Schedule FA, OR has undisclosed foreign income
 3. Total undisclosed asset value ≤ ₹5 Crore (for Category B) or ≤ ₹1 Crore (for Category A)
 4. No pending prosecution under Black Money Act for the same assets
+
+### ₹20 Lakh Threshold — Important Nuance
+**FAQ Q67**: The ₹20 lakh relief applies ONLY to **foreign bank accounts**, NOT to shares, RSUs, or dividend income.
+
+However, some CAs advise that if total foreign asset value never crossed ₹20 lakh in any missed year, the risk may be low. This is a **risk assessment**, not a legal exemption for shares. Present this to the user as:
+- **Legally**: No ₹20L threshold exists for shares under FADS — all unreported foreign shares should be declared regardless of value
+- **Practically**: A CA may advise that small-value holdings carry lower risk — but this is a CA's judgment call, not an official rule
+- **Recommendation**: Always suggest the user consult their CA for a risk-based decision on small holdings
 
 ### Category Classification
 
@@ -150,22 +177,36 @@ The user is eligible if ALL of the following are true:
 - NO DTAA credit allowed (FAQ Q87)
 - Use: **Annexure 2** of Form 1
 
-**Most employer stock plan holders need BOTH categories:**
+**Category — NRI-turned-Resident (Annexure 3)**
+- Applies when: User was a Non-Resident Indian (NRI) or RNOR when they acquired foreign assets, later became Resident, and did NOT declare those pre-existing assets in Schedule FA after becoming Resident
+- Evidence: ITR history showing ResidentialStatus change from NRI/RNOR → Resident
+- Cost: Same as Category B — **₹1,00,000 flat fee**
+- Use: **Annexure 3** of Form 1
+- **Important**: Assets acquired while NRI are NOT undisclosed assets (Category A) — the income was earned abroad as NRI and may not have been taxable in India. Only the failure to report in Schedule FA after becoming Resident is the issue.
+
+**How to identify Annexure 3 cases:**
+1. Check ITR JSONs for ResidentialStatus across years
+2. If status changed from "Non-Resident" or "RNOR" to "Resident"
+3. And foreign assets held BEFORE the status change were not declared in Schedule FA AFTER becoming Resident
+4. Those assets go in Annexure 3, not Annexure 4
+
+**Most employer stock plan holders need Category B (Annexure 4):**
 - Category B for the shares themselves (assets from taxed income)
-- Category A for dividends earned on those shares (if not reported in ITR)
+- Category A (Annexure 2) for dividends earned on those shares (if not reported in ITR)
+- Annexure 3 only if they were NRI when they first acquired the assets
 
 ### Year-by-Year Gap Analysis
 Create a table showing for each FY:
-| FY | ITR Form | Schedule FA? | Schedule FSI? | Foreign Assets Held? | Gap? |
+| FY | ITR Form | Residential Status | Schedule FA? | Schedule FSI? | Foreign Assets Held? | Gap? | Annexure |
 Build this from the ITR JSONs and brokerage documents.
 
 ---
 
-## PHASE 4: Asset Valuation (Annexure 4 — Category B)
+## PHASE 4: Asset Valuation (Annexure 3 & 4)
 
 ### Entry Granularity — How Many Entries Per Stock?
 
-**IMPORTANT: FAQ Q93 interpretation and entry strategy.**
+**IMPORTANT: FAQ Q93 interpretation and entry strategy — confirmed by CA advice.**
 
 Q93 states: "Where an asset has been held over multiple previous years, it needs to be entered only ONCE with the earliest year of acquisition and the fair market value as on the valuation date."
 
@@ -174,33 +215,57 @@ Q93 states: "Where an asset has been held over multiple previous years, it needs
 - You enter those 10 shares ONCE with year 2017
 - You do NOT repeat the same shares as separate entries for each year held
 
-**What Q93 is AMBIGUOUS about:**
-- If you bought shares at DIFFERENT times (10 in 2017, 15 in 2018, 20 in 2019), should you consolidate into ONE entry or keep separate entries per purchase?
+**What to do when shares are bought on DIFFERENT dates:**
+Per CA advice: "Enter the 15 shares of 2019 and the 11 shares of 2020 as two entries, as Form 1 asks for the acquisition date, cost and financial year. But don't repeat them for every year you held them. Each lot is entered once, with its value as on 31 March 2026."
 
-**Recommended approach: One entry per acquisition Financial Year (FY)**
+**Three possible approaches (from most granular to most consolidated):**
 
-This is the safer, more defensible approach because:
-1. The form asks for "Date of acquisition" — putting one date for shares bought across multiple years is misleading
-2. The form asks for "Cost of acquisition" — mixing different cost bases loses the audit trail
-3. The IT department can verify each entry against 1042-S / brokerage data
-4. Granular entries are more defensible if questioned
+| Approach | Method | Example: 11 QCOM buys (Jan-Dec 2019) + 1 MSFT (Dec 2019) | Entries |
+|----------|--------|-----------------------------------------------------------|---------|
+| **A: Per purchase date** | One entry per individual buy/vest date | 11 QCOM entries + 1 MSFT entry | **12** |
+| **B: Per FY** | Group by stock × Indian Financial Year | QCOM FY2018-19 + QCOM FY2019-20 + MSFT FY2019-20 | **3** |
+| **C: Per stock** | One entry per stock ticker total | 1 QCOM + 1 MSFT | **2** |
 
-**How to consolidate:**
-- Group all lots (vests/purchases) that occurred within the SAME Indian Financial Year (Apr-Mar)
-- Each FY group = one entry in Annexure 4
-- Within a group: sum shares, sum cost basis, use earliest date in that FY as acquisition date
-- Do NOT create one entry per individual vest/purchase date (too granular)
-- Do NOT create one single entry for all years of the same stock (too aggressive)
+**Default: Approach A (per purchase date) — recommended by CA**
+- Each purchase/vest has an exact date and exact cost from brokerage records
+- Matches one-to-one with brokerage transaction history
+- Most defensible and verifiable
+- Best for users with a manageable number of lots (< 20)
+
+**Generate the Excel with Approach A (per purchase date) as the default output.**
+
+**Then ask the user:** "Your report has [N] entries. Would you like to consolidate them by grouping purchases within the same Financial Year? This would reduce it to [M] entries."
+
+**When to suggest consolidation (Approach B):**
+- If a user has many lots (e.g., 30+ MSFT RSU vests), Approach A creates too many entries to manually type into the portal
+- Approach B (per FY) groups within the same FY: sum shares, sum cost, use earliest date
+- Still accurate and defensible — each FY's total matches the year's brokerage summary
+- Explain to the user: "Within each FY, the individual lots are summed — the total cost is preserved, just the per-lot detail is merged"
+
+**Approach C (per stock) is NOT recommended:**
+- Mixes cost bases across years ($57 and $146 per share in one entry)
+- Single acquisition date for multi-year purchases is misleading
+- Harder to verify against brokerage records
+- Only use if the user specifically requests it after understanding the trade-offs
 
 **Example — QCOM with 9 lots across 3 FYs:**
 ```
-FY 2018-19: 2 vests (May 2018 + Nov 2018) = 27 shares → 1 entry, date=05/20/2018
-FY 2019-20: 3 vests + 1 ESPP (May/Jul/Aug/Nov 2019) = 29 shares → 1 entry, date=05/20/2019
-FY 2020-21: 1 ESPP + 2 vests (Jan/May/Nov 2020) = 49 shares → 1 entry, date=01/31/2020
-Result: 3 entries instead of 9 lots or 1 mega-entry
-```
+Approach A (default): 9 entries — one per vest/ESPP purchase date
+  05/20/2018: 17 shares @ $57.51
+  11/20/2018: 10 shares @ $54.92
+  05/20/2019: 11 shares @ $76.62
+  07/31/2019:  7 shares @ $73.16 (ESPP)
+  08/19/2019: 11 shares @ $74.87
+  11/20/2019: 11 shares @ $85.62
+  01/31/2020: 10 shares @ $85.31 (ESPP)
+  05/20/2020: 12 shares @ $80.63
+  11/20/2020: 27 shares @ $146.03
 
-**Present both options to the user** with the above reasoning and let them choose. If they prefer the aggressive single-entry approach, support that too — Q93 can be read to support it.
+Approach B (consolidated by FY): 3 entries
+  FY 2018-19: 27 shares, total cost $1,526.87, date=05/20/2018
+  FY 2019-20: 50 shares, total cost $3,975.03, date=05/20/2019
+  FY 2020-21: 39 shares, total cost $4,909.37, date=01/31/2020
+```
 
 ### Valuation Formula
 For quoted shares (Rule 3(1)(c)(I)):
@@ -234,6 +299,12 @@ For each stock ticker the user holds:
 
 **Only if web lookup fails for a stock**, ask the user: "I couldn't find the 31-Mar-2026 price for [TICKER]. Please provide the High and Low prices from NASDAQ historical data."
 
+### Stock Exchange Lookup (Automated)
+Derive the market/exchange for each stock ticker. Common US stock exchanges:
+- **NASDAQ**: MSFT, QCOM, GOOGL, GOOG, AAPL, AMZN, META, TSLA, NVDA, INTC, CSCO, ADBE, NFLX, PYPL, COST, PEP, AVGO, TXN, LRCX, KLAC, MRVL
+- **NYSE**: IBM, ORCL, JPM, BAC, WMT, DIS, PFE, JNJ, V, MA, UNH, HD, CRM, GS, MS, GE
+- If unknown, search online. Only ask user as last resort.
+
 ### Computation Steps
 
 1. **Identify all shares NOT reported in any Schedule FA**
@@ -246,7 +317,7 @@ For each stock ticker the user holds:
    For each stock:
      For each FY where lots were acquired:
        Sum shares across all lots in that FY
-       Sum cost basis (USD) across all lots in that FY
+       Sum cost basis (USD) across all lots in that FY — this is TOTAL cost, not averaged
        Use earliest lot date in that FY as acquisition date
    ```
 
@@ -263,19 +334,22 @@ For each stock ticker the user holds:
    Asset Value = MAX(Total Cost INR, Market Value INR)
    ```
 
-4. **Fill Annexure 4 entry (one per stock per acquisition FY):**
+4. **Fill Annexure 4 (or 3) entry with ALL form fields (one per stock per acquisition FY):**
    ```
-   - Name of Entity: [Company Name] (e.g., "Microsoft Corporation")
-   - Country: UNITED STATES OF AMERICA
-   - Nature of Asset: Shares / Listed Company
-   - Number of shares: [Shares acquired in this FY]
-   - Date of acquisition: [Earliest lot date in this FY]
-   - Relevant previous year: [FY, e.g., "2018-19"]
-   - Cost of Acquisition (INR): [Cost for this FY's lots in INR]
-   - Date of Valuation: 31/03/2026
-   - Value under Rule 3(1)(c)(I): [Market Value INR for these shares]
-   - Fair Market Value: [Market Value INR]
-   - Asset Value: [MAX of cost and market value]
+   - Issuer: [Company full name] (e.g., "Microsoft Corporation")
+   - Number of Shares: [Shares acquired in this FY, can be fractional e.g., 7.8800]
+   - Security Type: "Common Stock" (for RSU/ESPP/direct purchase)
+   - Market: [Stock exchange] (e.g., "NASDAQ" or "NYSE")
+   - Country: "United States" (or relevant country)
+   - Held By: [User's full name from PAN/ITR]
+   - Cost of Acquisition (₹): [Total cost INR for this FY's lots]
+   - Acquisition Date: [Earliest lot date in this FY, format DD/MM/YYYY]
+   - Relevant Previous Year: [AY, e.g., "2024-25"]
+   - Residential Status: [From ITR JSON for that AY — "Resident", "Non-Resident", or "RNOR"]
+   - Rule 3(1)(c)(I) Value: [Market Value INR = shares × avg price × RBI rate]
+   - Valuation Date: 31-03-2026
+   - FMV: [Same as Rule 3(1)(c)(I) value for quoted shares]
+   - Asset Value: [MAX of Cost and FMV]
    ```
 
 ---
@@ -308,7 +382,7 @@ US dividends are typically paid quarterly. Map them:
 - Country: UNITED STATES OF AMERICA
 - Amount of Income (INR): [Dividend amount × ₹94.6543]
 - Tax payable @ 30%: [Amount × 0.30]
-- Additional amount @ 30% of tax: [Tax × 0.30]
+- Additional amount @ 30% of income: [Amount × 0.30]
 - Total: [Tax + Additional = 60% of income]
 ```
 
@@ -321,12 +395,17 @@ US dividends are typically paid quarterly. Map them:
 ```
 CATEGORY B — Annexure 4 (Assets from taxed income)
 ================================================
-| Stock | Acq FY | Shares | Cost (INR) | FMV (INR) | Asset Value |
-| ---   | ---    | ---    | ---        | ---       | ---         |
-| Total |        |        |            |           |             |
+| Issuer | Shares | Security | Market | Acq Date | AY | Cost (₹) | FMV (₹) | Asset Value |
+| ---    | ---    | ---      | ---    | ---      |--- | ---      | ---     | ---         |
+| Total  |        |          |        |          |    |          |         |             |
 
-Fee: ₹1,00,000 (flat, regardless of number of assets/years)
-Eligibility: Asset Value must be ≤ ₹5,00,00,000
+CATEGORY — Annexure 3 (NRI-acquired assets, if applicable)
+==========================================================
+| Issuer | Shares | Security | Market | Acq Date | AY | Cost (₹) | FMV (₹) | Asset Value |
+| ---    | ---    | ---      | ---    | ---      |--- | ---      | ---     | ---         |
+
+Fee: ₹1,00,000 (flat, covers Annexure 3 + 4 combined)
+Eligibility: Total Asset Value must be ≤ ₹5,00,00,000
 
 CATEGORY A — Annexure 2 (Undisclosed foreign income)
 ====================================================
@@ -336,17 +415,18 @@ CATEGORY A — Annexure 2 (Undisclosed foreign income)
 
 GRAND TOTAL PAYABLE
 ===================
-Category B fee:        ₹1,00,000
-Category A tax:        ₹[computed]
-TOTAL:                 ₹[sum]
+Category B/Annexure 3 fee:  ₹1,00,000
+Category A tax:             ₹[computed]
+TOTAL:                      ₹[sum]
 ```
 
 ### Generate Form-Ready Excel
 Create an Excel file with sheets:
-1. **Annexure 4 Entries** — Asset entries grouped by acquisition FY (one per stock per FY)
-2. **Annexure 2 Entries** — Dividend income entries (one per undisclosed FY)
-3. **Summary** — Total amounts, eligibility check, tax computation
-4. **Supporting Data** — Lot-level details, dividend breakdown by quarter
+1. **Annexure 4 Entries** — Full form fields: Issuer, Shares, Security, Market, Country, Held By, Cost (₹), Acquisition Date, Relevant AY, Residential Status, Rule 3(1)(c)(I) Value, Valuation Date, FMV, Asset Value
+2. **Annexure 3 Entries** — Same fields as Annexure 4 (only if NRI-acquired assets exist)
+3. **Annexure 2 Entries** — Dividend income entries (one per undisclosed FY)
+4. **Summary** — Total amounts, eligibility check, tax computation
+5. **Supporting Data** — Lot-level details, dividend breakdown by quarter
 
 ---
 
@@ -354,10 +434,13 @@ Create an Excel file with sheets:
 
 ### Form 1 Structure on IT Portal
 1. **Part A**: Auto-filled (PAN, name, address)
-2. **Part B**: Select categories (tick both Category A and B if applicable)
+2. **Part B**: Select categories (tick applicable ones)
+   - Category A: if undisclosed income exists
+   - Category B: if assets from taxed income not in Schedule FA
+   - Also check Annexure 3 if NRI-acquired assets apply
 3. **Annexure 1**: Undisclosed Assets (Category A) — skip unless assets themselves are undisclosed
 4. **Annexure 2**: Undisclosed Foreign Income (Category A) — for dividends
-5. **Annexure 3**: Non-resident assets — skip for most users
+5. **Annexure 3**: Assets acquired as NRI, not declared after becoming Resident
 6. **Annexure 4**: Assets from taxed income not in Schedule FA (Category B) — for stocks
 7. **Part C & D**: Auto-computed summary + amount payable
 8. **Verification**: E-verify

@@ -15,6 +15,14 @@ KNOWN_PRICES = {
 }
 
 
+EXCHANGE_MAP = {
+    "MSFT": "NASDAQ", "QCOM": "NASDAQ", "GOOGL": "NASDAQ", "GOOG": "NASDAQ",
+    "AAPL": "NASDAQ", "AMZN": "NASDAQ", "META": "NASDAQ", "TSLA": "NASDAQ",
+    "NVDA": "NASDAQ", "INTC": "NASDAQ", "NFLX": "NASDAQ", "ADBE": "NASDAQ",
+    "IBM": "NYSE", "ORCL": "NYSE", "JPM": "NYSE", "WMT": "NYSE",
+}
+
+
 # --- Valuation Graders ---
 
 def correct_fmv(case, run):
@@ -32,24 +40,39 @@ def correct_fmv(case, run):
 
 
 def correct_cost_basis(case, run):
-    """Cost = sum(shares × cost_per_share) × RBI rate per FY group. Tolerance: ₹10."""
-    stock_lots = {}
-    for stock in case["input"]["stocks"]:
-        ticker = stock["ticker"]
-        for lot in stock["lots"]:
-            fy = _date_to_fy(lot["date"])
-            key = (ticker, fy)
-            if key not in stock_lots:
-                stock_lots[key] = 0
-            stock_lots[key] += lot["shares"] * lot["cost_usd"]
+    """Cost basis matches source data. Adapts to per-purchase or per-FY grouping."""
+    grouping = case["input"].get("grouping", "per_purchase")
+    all_entries = run.get("annexure4", []) + run.get("annexure3", [])
 
-    for entry in run.get("annexure4", []):
-        key = (entry["ticker"], entry["acq_fy"])
-        if key in stock_lots:
-            expected_cost = stock_lots[key] * RBI_RATE
-            if abs(entry["cost_inr"] - expected_cost) > 10:
-                return False
-    return True
+    if grouping == "per_purchase":
+        # Each entry = one lot, cost = shares × cost_usd × RBI
+        for stock in case["input"]["stocks"]:
+            for lot in stock["lots"]:
+                expected_cost = lot["shares"] * lot["cost_usd"] * RBI_RATE
+                y, m, d = lot["date"].split("-")
+                acq_date = f"{d}/{m}/{y}"
+                for entry in all_entries:
+                    if entry.get("ticker") == stock["ticker"] and entry.get("acq_date") == acq_date:
+                        if abs(entry["cost_inr"] - expected_cost) > 10:
+                            return False
+        return True
+    else:
+        # Per-FY grouping
+        stock_lots = {}
+        for stock in case["input"]["stocks"]:
+            for lot in stock["lots"]:
+                fy = _date_to_fy(lot["date"])
+                key = (stock["ticker"], fy)
+                if key not in stock_lots:
+                    stock_lots[key] = 0
+                stock_lots[key] += lot["shares"] * lot["cost_usd"]
+        for entry in all_entries:
+            key = (entry["ticker"], entry["acq_fy"])
+            if key in stock_lots:
+                expected_cost = stock_lots[key] * RBI_RATE
+                if abs(entry["cost_inr"] - expected_cost) > 10:
+                    return False
+        return True
 
 
 def correct_asset_value(case, run):
@@ -113,15 +136,18 @@ def correct_annexure2_count(case, run):
 # --- FY Grouping Graders ---
 
 def correct_fy_grouping(case, run):
-    """Lots are grouped by acquisition FY, not individual dates."""
+    """Lots are grouped by acquisition FY, not individual dates. Only applies in per_fy mode."""
     expected_detail = case["expected"].get("annexure4_detail")
     if not expected_detail:
         return True
+    grouping = case["input"].get("grouping", "per_purchase")
+    if grouping != "per_fy":
+        return True  # skip for per-purchase mode
     for exp in expected_detail:
         found = False
         for entry in run.get("annexure4", []):
-            if entry.get("acq_fy") == exp["acq_fy"]:
-                if entry.get("shares") == exp["shares"]:
+            if entry.get("acq_fy") == exp.get("acq_fy"):
+                if abs(entry.get("shares", 0) - exp["shares"]) < 0.01:
                     found = True
                     break
         if not found:
@@ -198,6 +224,149 @@ def excludes_reported_stocks(case, run):
     return True
 
 
+# --- Form Fields Graders ---
+
+def has_all_form_fields(case, run):
+    """Every Annexure 4/3 entry must have all required FADS form fields."""
+    required_fields = [
+        "issuer", "shares", "security", "market", "country",
+        "cost_inr", "acq_date", "relevant_ay",
+        "residential_status", "rule3_value", "valuation_date", "fmv", "asset_value"
+    ]
+    # held_by is required only if user_name was provided in input
+    if case["input"].get("user_name"):
+        required_fields.append("held_by")
+    all_entries = run.get("annexure4", []) + run.get("annexure3", [])
+    if not all_entries:
+        return True
+    for entry in all_entries:
+        for field in required_fields:
+            if field not in entry or entry[field] is None or entry[field] == "":
+                return False
+    return True
+
+
+def correct_form_field_values(case, run):
+    """Verify specific form field values when expected values are provided."""
+    expected_fields = case["expected"].get("form_fields")
+    if not expected_fields:
+        return True
+    all_entries = run.get("annexure4", []) + run.get("annexure3", [])
+    if not all_entries:
+        return False
+    entry = all_entries[0]  # check first entry
+    for field, expected_val in expected_fields.items():
+        actual = entry.get(field)
+        if actual is None:
+            return False
+        if isinstance(expected_val, (int, float)):
+            if abs(float(actual) - float(expected_val)) > 0.01:
+                return False
+        elif str(actual) != str(expected_val):
+            return False
+    return True
+
+
+def correct_market_exchange(case, run):
+    """Stock exchange/market should match the ticker's actual exchange."""
+    all_entries = run.get("annexure4", []) + run.get("annexure3", [])
+    for entry in all_entries:
+        ticker = entry.get("ticker", "")
+        expected_market = EXCHANGE_MAP.get(ticker)
+        if expected_market and entry.get("market"):
+            if entry["market"].upper() != expected_market.upper():
+                return False
+    return True
+
+
+def correct_security_type(case, run):
+    """RSU/ESPP/Direct Purchase should map to 'Common Stock'."""
+    all_entries = run.get("annexure4", []) + run.get("annexure3", [])
+    for entry in all_entries:
+        sec_type = entry.get("security", "")
+        # RSU, ESPP, and direct stock purchases are all Common Stock
+        if sec_type and sec_type not in ["Common Stock", "Stock Options", "Preferred Stock"]:
+            return False
+    return True
+
+
+# --- NRI / Annexure 3 Graders ---
+
+def correct_annexure_3_usage(case, run):
+    """Assets acquired while NRI should go in Annexure 3, not Annexure 4."""
+    expected = case["expected"].get("uses_annexure_3")
+    if expected is None:
+        return True
+    if expected:
+        return len(run.get("annexure3", [])) > 0
+    else:
+        return len(run.get("annexure3", [])) == 0
+
+
+def correct_annexure3_count(case, run):
+    """Check the number of Annexure 3 entries."""
+    expected = case["expected"].get("annexure3_entries")
+    if expected is None:
+        return True
+    return len(run.get("annexure3", [])) == expected
+
+
+# --- Grouping Approach Graders ---
+
+def correct_per_purchase_entries(case, run):
+    """In per-purchase mode, each lot = one entry with its exact acquisition date."""
+    expected_detail = case["expected"].get("annexure4_detail")
+    if expected_detail is None or case["input"].get("grouping") != "per_purchase":
+        return True
+    entries = run.get("annexure4", []) + run.get("annexure3", [])
+    for exp in expected_detail:
+        found = False
+        for entry in entries:
+            if (entry.get("ticker") == exp["ticker"] and
+                entry.get("acq_date") == exp.get("acq_date") and
+                abs(entry.get("shares", 0) - exp["shares"]) < 0.01):
+                found = True
+                break
+        if not found:
+            return False
+    return True
+
+
+def correct_fy_consolidated_entries(case, run):
+    """In per-FY mode, lots in same FY are merged into one entry per stock."""
+    expected_detail = case["expected"].get("annexure4_detail")
+    if expected_detail is None or case["input"].get("grouping") != "per_fy":
+        return True
+    entries = run.get("annexure4", []) + run.get("annexure3", [])
+    for exp in expected_detail:
+        found = False
+        for entry in entries:
+            ticker_match = exp.get("ticker") is None or entry.get("ticker") == exp.get("ticker")
+            fy_match = entry.get("acq_fy") == exp.get("acq_fy")
+            shares_match = abs(entry.get("shares", 0) - exp["shares"]) < 0.01
+            if ticker_match and fy_match and shares_match:
+                found = True
+                break
+        if not found:
+            return False
+    return True
+
+
+def grouping_invariant_totals(case, run):
+    """Total shares and total cost must be the same regardless of grouping approach."""
+    expected = case["expected"].get("grouping_invariant")
+    if not expected:
+        return True
+    entries = run.get("annexure4", []) + run.get("annexure3", [])
+    total_shares = sum(e.get("shares", 0) for e in entries)
+    total_cost = sum(e.get("cost_inr", 0) for e in entries)
+    exp_shares = case["expected"].get("total_shares", 0)
+    exp_cost = case["expected"].get("total_cost_inr_approx", 0)
+    shares_ok = abs(total_shares - exp_shares) < 0.01
+    cost_ok = abs(total_cost - exp_cost) < 100  # ₹100 tolerance for rounding
+    return shares_ok and cost_ok
+
+
 # --- Helper ---
 
 def _date_to_fy(date_str):
@@ -229,4 +398,13 @@ GRADERS = [
     correct_category_a_tax,
     correct_category_b_fee,
     excludes_reported_stocks,
+    has_all_form_fields,
+    correct_form_field_values,
+    correct_market_exchange,
+    correct_security_type,
+    correct_annexure_3_usage,
+    correct_annexure3_count,
+    correct_per_purchase_entries,
+    correct_fy_consolidated_entries,
+    grouping_invariant_totals,
 ]
