@@ -549,5 +549,37 @@
       "total_cost_inr_approx": 68624,
       "grouping_invariant": true
     }
+  },
+  {
+    "id": "multi_1042s_in_one_pdf",
+    "description": "Single tax document PDF contains TWO 1042-S forms for different accounts — must sum both",
+    "input": {
+      "stocks": [
+        {
+          "ticker": "QCOM",
+          "company": "Qualcomm Inc",
+          "type": "RSU",
+          "lots": [
+            {"date": "2019-05-20", "shares": 17, "cost_usd": 57.51}
+          ]
+        }
+      ],
+      "itr_history": [
+        {"ay": "2024-25", "form": "ITR-3", "schedule_fa": false, "schedule_fsi": false, "asset_flag": "NO"}
+      ],
+      "dividends_from_1042s": [
+        {"cy": 2023, "account": "153783922", "entity": "Morgan Stanley Smith Barney LLC", "stock": "QCOM", "gross_usd": 93.00, "us_tax_usd": 23.00},
+        {"cy": 2023, "account": "37335671", "entity": "Morgan Stanley Capital Mgmt / E*Trade Securities", "stock": "QCOM", "gross_usd": 273.00, "us_tax_usd": 68.00}
+      ],
+      "perquisites_in_ais": true,
+      "stock_price_31mar2026": {"QCOM": {"low": 125.78, "high": 129.29}}
+    },
+    "expected": {
+      "needs_fads": true,
+      "total_dividend_cy2023": 366.00,
+      "total_us_tax_cy2023": 91.00,
+      "must_sum_all_1042s": true,
+      "num_1042s_forms": 2
+    }
   }
 ]

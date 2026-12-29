@@ -367,6 +367,39 @@ def grouping_invariant_totals(case, run):
     return shares_ok and cost_ok
 
 
+# --- Multi-1042S Grader ---
+
+def sums_all_1042s_forms(case, run):
+    """When multiple 1042-S forms exist for the same stock/year, all must be summed."""
+    expected = case["expected"].get("must_sum_all_1042s")
+    if not expected:
+        return True
+    forms = case["input"].get("dividends_from_1042s", [])
+    if not forms:
+        return True
+    # Group by CY and stock, sum dividends
+    cy_totals = {}
+    for form in forms:
+        key = (form["cy"], form["stock"])
+        if key not in cy_totals:
+            cy_totals[key] = {"gross": 0, "tax": 0, "count": 0}
+        cy_totals[key]["gross"] += form["gross_usd"]
+        cy_totals[key]["tax"] += form["us_tax_usd"]
+        cy_totals[key]["count"] += 1
+    # Verify expected totals
+    exp_total_div = case["expected"].get("total_dividend_cy2023")
+    exp_total_tax = case["expected"].get("total_us_tax_cy2023")
+    exp_num_forms = case["expected"].get("num_1042s_forms")
+    for key, totals in cy_totals.items():
+        if exp_total_div is not None and abs(totals["gross"] - exp_total_div) > 0.01:
+            return False
+        if exp_total_tax is not None and abs(totals["tax"] - exp_total_tax) > 0.01:
+            return False
+        if exp_num_forms is not None and totals["count"] != exp_num_forms:
+            return False
+    return True
+
+
 # --- Helper ---
 
 def _date_to_fy(date_str):
@@ -407,4 +440,5 @@ GRADERS = [
     correct_per_purchase_entries,
     correct_fy_consolidated_entries,
     grouping_invariant_totals,
+    sums_all_1042s_forms,
 ]

@@ -34,6 +34,19 @@ def simulate_skill_output(case):
     prices = input_data.get("stock_price_31mar2026", {})
     perquisites = input_data.get("perquisites_in_ais", False)
 
+    # Merge dividends from multiple 1042-S forms into standard dividends list
+    multi_1042s = input_data.get("dividends_from_1042s", [])
+    if multi_1042s and not dividends:
+        # Sum by CY + stock
+        merged = {}
+        for form in multi_1042s:
+            key = (form["cy"], form["stock"])
+            if key not in merged:
+                merged[key] = {"cy": form["cy"], "stock": form["stock"], "gross_usd": 0, "us_tax_usd": 0}
+            merged[key]["gross_usd"] += form["gross_usd"]
+            merged[key]["us_tax_usd"] += form["us_tax_usd"]
+        dividends = list(merged.values())
+
     # Determine if FADS is needed
     has_gap = False
     itr1_issue = False

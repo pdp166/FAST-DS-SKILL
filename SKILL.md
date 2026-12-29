@@ -99,12 +99,30 @@ Extract per year:
 
 For 1042-S Forms:
 ```
-Extract:
+IMPORTANT: A single Tax Document PDF may contain MULTIPLE 1042-S forms
+for DIFFERENT accounts. For example, E*Trade/Morgan Stanley may issue
+separate 1042-S forms for:
+- Stock plan account (RSU/ESPP shares)
+- Brokerage account (direct holdings or transferred shares)
+- Different withholding agent entities
+
+Always parse ALL 1042-S forms within a PDF, not just the first one.
+Check for:
+- Multiple "Recipient Summary Statements" pages
+- Different account numbers (Box 13k)
+- Different withholding agent names (Box 12d)
+
+Extract PER 1042-S form:
+- Account Number (Box 13k) — to identify which account
+- Withholding Agent Name (Box 12d) — to identify the entity
 - Income Code (06 = Dividends, 01 = Interest, etc.)
 - Gross Income (Box 2)
 - Federal Tax Withheld (Box 7a)
 - Tax Rate (Box 3b) — typically 25% for Indian residents
 - Calendar year the form covers
+
+Sum ALL 1042-S forms for the same stock to get the total dividend for that year.
+Cross-check the total against AIS foreign assets section which also shows per-institution breakdowns.
 ```
 
 For Open Lots / Cost Basis:
