@@ -58,7 +58,7 @@ Ask the user:
 2. "What is your PAN number?" (needed for form filling)
 3. "What is your full name as it appears on your PAN card?" (for 'Held By' field)
 4. "Were your foreign stocks acquired via employer stock plans (RSU/ESPP)? If yes, which company?"
-5. "What are the stock tickers for your foreign holdings?" (e.g., MSFT, QCOM, GOOGL, AMZN)
+5. "What are the stock tickers for your foreign holdings?" (e.g., GOOGL, AAPL, AMZN, TSLA)
 6. "Were you an NRI at any point when you acquired these assets? If yes, in which years?"
 
 ---
@@ -194,9 +194,9 @@ The following fields should be automatically derived — do NOT ask the user for
 
 | Field | How to Derive |
 |-------|--------------|
-| **Issuer** | Company name from brokerage docs (e.g., "Microsoft Corporation") |
+| **Issuer** | Company name from brokerage docs (e.g., "Alphabet Inc") |
 | **Security Type** | From lot type: RSU/ESPP → "Common Stock", Direct purchase → "Common Stock", Options → "Stock Options" |
-| **Market** | From ticker: look up stock exchange. Common mappings: MSFT→NASDAQ, QCOM→NASDAQ, GOOGL→NASDAQ, AAPL→NASDAQ, AMZN→NASDAQ, META→NASDAQ, TSLA→NASDAQ, ORCL→NYSE, IBM→NYSE. If unknown, search online. |
+| **Market** | From ticker: look up stock exchange. Common mappings: GOOGL→NASDAQ, AAPL→NASDAQ, AMZN→NASDAQ, META→NASDAQ, TSLA→NASDAQ, NVDA→NASDAQ, ORCL→NYSE, IBM→NYSE. If unknown, search online. |
 | **Country** | From brokerage location, typically "United States" for US brokerages |
 | **Held By** | User's full name from ITR JSON (AssesseeName) or PAN records |
 | **Residential Status** | From ITR JSON ResidentialStatus field for the relevant AY |
@@ -302,11 +302,11 @@ Per CA advice: "Enter the 15 shares of 2019 and the 11 shares of 2020 as two ent
 
 **Three possible approaches (from most granular to most consolidated):**
 
-| Approach | Method | Example: 11 QCOM buys (Jan-Dec 2019) + 1 MSFT (Dec 2019) | Entries |
+| Approach | Method | Example: 11 Stock-A buys (Jan-Dec 2019) + 1 Stock-B (Dec 2019) | Entries |
 |----------|--------|-----------------------------------------------------------|---------|
-| **A: Per purchase date** | One entry per individual buy/vest date | 11 QCOM entries + 1 MSFT entry | **12** |
-| **B: Per FY** | Group by stock × Indian Financial Year | QCOM FY2018-19 + QCOM FY2019-20 + MSFT FY2019-20 | **3** |
-| **C: Per stock** | One entry per stock ticker total | 1 QCOM + 1 MSFT | **2** |
+| **A: Per purchase date** | One entry per individual buy/vest date | 11 Stock-A entries + 1 Stock-B entry | **12** |
+| **B: Per FY** | Group by stock × Indian Financial Year | Stock-A FY2018-19 + Stock-A FY2019-20 + Stock-B FY2019-20 | **3** |
+| **C: Per stock** | One entry per stock ticker total | 1 Stock-A + 1 Stock-B | **2** |
 
 **Default: Approach A (per purchase date) — recommended by CA**
 - Each purchase/vest has an exact date and exact cost from brokerage records
@@ -319,7 +319,7 @@ Per CA advice: "Enter the 15 shares of 2019 and the 11 shares of 2020 as two ent
 **Then ask the user:** "Your report has [N] entries. Would you like to consolidate them by grouping purchases within the same Financial Year? This would reduce it to [M] entries."
 
 **When to suggest consolidation (Approach B):**
-- If a user has many lots (e.g., 30+ MSFT RSU vests), Approach A creates too many entries to manually type into the portal
+- If a user has many lots (e.g., 30+ RSU vests), Approach A creates too many entries to manually type into the portal
 - Approach B (per FY) groups within the same FY: sum shares, sum cost, use earliest date
 - Still accurate and defensible — each FY's total matches the year's brokerage summary
 - Explain to the user: "Within each FY, the individual lots are summed — the total cost is preserved, just the per-lot detail is merged"
@@ -330,7 +330,7 @@ Per CA advice: "Enter the 15 shares of 2019 and the 11 shares of 2020 as two ent
 - Harder to verify against brokerage records
 - Only use if the user specifically requests it after understanding the trade-offs
 
-**Example — QCOM with 9 lots across 3 FYs:**
+**Example — Stock-A with 9 lots across 3 FYs:**
 ```
 Approach A (default): 9 entries — one per vest/ESPP purchase date
   05/20/2018: 17 shares @ $57.51
@@ -375,15 +375,14 @@ For each stock ticker the user holds:
 4. Compute Average = (Low + High) / 2
 5. Convert to INR using RBI rate ₹94.6543/USD
 
-**Known verified prices for 31-Mar-2026 (use these directly if the stock matches):**
-- MSFT: Low=$363.07, High=$372.90, Avg=$367.985
-- QCOM: Low=$125.78, High=$129.29, Avg=$127.535
+**Known verified prices for 31-Mar-2026 — look up fresh for each user's stocks.**
+Do NOT hardcode prices. Always look up the actual stock price for the user's specific tickers.
 
 **Only if web lookup fails for a stock**, ask the user: "I couldn't find the 31-Mar-2026 price for [TICKER]. Please provide the High and Low prices from NASDAQ historical data."
 
 ### Stock Exchange Lookup (Automated)
 Derive the market/exchange for each stock ticker. Common US stock exchanges:
-- **NASDAQ**: MSFT, QCOM, GOOGL, GOOG, AAPL, AMZN, META, TSLA, NVDA, INTC, CSCO, ADBE, NFLX, PYPL, COST, PEP, AVGO, TXN, LRCX, KLAC, MRVL
+- **NASDAQ**: GOOGL, GOOG, AAPL, AMZN, META, TSLA, NVDA, INTC, CSCO, ADBE, NFLX, PYPL, COST, PEP, AVGO, TXN, LRCX, KLAC, MRVL
 - **NYSE**: IBM, ORCL, JPM, BAC, WMT, DIS, PFE, JNJ, V, MA, UNH, HD, CRM, GS, MS, GE
 - If unknown, search online. Only ask user as last resort.
 
@@ -418,7 +417,7 @@ Derive the market/exchange for each stock ticker. Common US stock exchanges:
 
 4. **Fill Annexure 4 (or 3) entry with ALL form fields (one per stock per acquisition FY):**
    ```
-   - Issuer: [Company full name] (e.g., "Microsoft Corporation")
+   - Issuer: [Company full name] (e.g., "Alphabet Inc")
    - Number of Shares: [Shares acquired in this FY, can be fractional e.g., 7.8800]
    - Security Type: "Common Stock" (for RSU/ESPP/direct purchase)
    - Market: [Stock exchange] (e.g., "NASDAQ" or "NYSE")

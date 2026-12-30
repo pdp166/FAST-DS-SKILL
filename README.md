@@ -5,7 +5,7 @@ An AI skill that helps Indian tax residents compute and prepare their **FADS 202
 ## Who Is This For?
 
 Anyone in India who:
-- Holds **US stocks** via employer plans (RSU/ESPP) from companies like Microsoft, Google, Amazon, Qualcomm, Apple, Meta, etc.
+- Holds **US stocks** via employer plans (RSU/ESPP) from companies like Google, Amazon, Apple, Meta, etc.
 - Has a **foreign brokerage account** (Fidelity, E*Trade, Charles Schwab, etc.)
 - Did **NOT report** these assets in **Schedule FA** of their Indian Income Tax Return (ITR)
 - Wants to come clean before the **31 December 2026** deadline
@@ -75,7 +75,7 @@ Gather these **before** starting the skill:
 |----------|-----------|
 | Year-End Reports (all years) | Statements → Year-End Reports |
 | Form 1042-S (all years) | Tax Forms / Statements → Tax Documents |
-| Open Lots / Cost Basis CSV | Positions → MSFT → View Lots → Export CSV |
+| Open Lots / Cost Basis CSV | Positions → [Your Stock] → View Lots → Export CSV |
 
 ### From E*Trade / Morgan Stanley (us.etrade.com)
 | Document | How to Get |
