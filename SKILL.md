@@ -375,10 +375,19 @@ Derive the market/exchange for each stock ticker. Common US stock exchanges:
 ## PHASE 5: Undisclosed Income Computation (Annexure 2 — Category A)
 
 ### Identify Undisclosed Foreign Income
-For each FY where Schedule FSI was NOT filed:
+For each year where Schedule FSI was NOT filed:
 1. Extract dividend income from 1042-S forms and brokerage statements
-2. Map calendar year dividends to Indian financial years (Apr-Mar)
-3. Convert to INR using RBI rate ₹94.6543/USD
+2. **IMPORTANT**: A single Tax Document PDF may contain MULTIPLE 1042-S forms — sum ALL of them
+3. Convert CY total to INR using RBI rate ₹94.6543/USD
+
+### CY → Assessment Year Mapping (Recommended — simpler, matches 1042-S)
+Map each Calendar Year's 1042-S total directly to an Assessment Year:
+- CY 2019 → AY 2020-21 (or use "2019-20" as the previous year — match what the portal dropdown shows)
+- CY 2020 → AY 2021-22
+- CY 2021 → AY 2022-23
+- etc.
+
+This is simpler than splitting quarterly dividends across Indian FYs, and matches the 1042-S and AIS exactly.
 
 ### Important Rules
 - **Q67**: The ₹20 lakh relief applies ONLY to foreign bank accounts, NOT shares/dividends
@@ -386,82 +395,101 @@ For each FY where Schedule FSI was NOT filed:
 - **Q82-83**: Category B ₹1L fee covers ALL assets, ALL years (not per asset)
 - Dividends are INCOME, not assets — they go in Annexure 2 (Category A), not Annexure 4
 
-### Dividend Mapping (Calendar Year → Financial Year)
-US dividends are typically paid quarterly. Map them:
-- Q1 (Jan-Mar) of CY 20XX → FY 20(XX-1)-XX (previous Indian FY)
-- Q2 (Apr-Jun) of CY 20XX → FY 20XX-(XX+1) (current Indian FY)
-- Q3 (Jul-Sep) of CY 20XX → FY 20XX-(XX+1) (current Indian FY)
-- Q4 (Oct-Dec) of CY 20XX → FY 20XX-(XX+1) (current Indian FY)
+### Exact Portal Fields for Annexure 2 (5 fields per entry)
 
-### For each undisclosed FY, fill Annexure 2:
+The IT portal "Add Details" form for Annexure 2 has EXACTLY these fields:
+
+| # | Portal Field Name | Input Type | What to Enter |
+|---|---|---|---|
+| i | Relevant previous year of acquisition of asset or earning of income | Dropdown | The FY/previous year (e.g., "2018-19", "2019-20") |
+| ii | Residential status during year of acquisition of asset or earning of income | Dropdown | "Resident" (or "Non-Resident"/"RNOR" if applicable) |
+| (a) | Type of income | Text | "Dividend" |
+| (b) | Country of location where income was earned | Dropdown | "UNITED STATES OF AMERICA" |
+| (c) | Amount of income earned (In ₹) | Number | Total dividend for that year × ₹94.6543 (rounded to whole number) |
+
+**Tax @30% and Additional @30% are AUTO-CALCULATED by the portal** — you do NOT enter them.
+
+### Generate Annexure 2 Output
+
+For each undisclosed year, produce ONE row with exactly these 5 values:
 ```
-- Assessment Year: [e.g., "2019-20"]
-- Nature of Income: Dividend Income from Foreign Shares
-- Country: UNITED STATES OF AMERICA
-- Amount of Income (INR): [Dividend amount × ₹94.6543]
-- Tax payable @ 30%: [Amount × 0.30]
-- Additional amount @ 30% of income: [Amount × 0.30]
-- Total: [Tax + Additional = 60% of income]
+| Sl. | Previous Year | Residential Status | Type of Income | Country                      | Amount (₹) |
+| 1   | 2018-19       | Resident           | Dividend       | UNITED STATES OF AMERICA     | 12,589      |
+| 2   | 2019-20       | Resident           | Dividend       | UNITED STATES OF AMERICA     | 23,474      |
+| ... | ...           | ...                | ...            | ...                          | ...         |
 ```
 
 ---
 
-## PHASE 6: Summary & Tax Computation
-
-### Generate Summary Table
-
-```
-CATEGORY B — Annexure 4 (Assets from taxed income)
-================================================
-| Issuer | Shares | Security | Market | Acq Date | AY | Cost (₹) | FMV (₹) | Asset Value |
-| ---    | ---    | ---      | ---    | ---      |--- | ---      | ---     | ---         |
-| Total  |        |          |        |          |    |          |         |             |
-
-CATEGORY — Annexure 3 (NRI-acquired assets, if applicable)
-==========================================================
-| Issuer | Shares | Security | Market | Acq Date | AY | Cost (₹) | FMV (₹) | Asset Value |
-| ---    | ---    | ---      | ---    | ---      |--- | ---      | ---     | ---         |
-
-Fee: ₹1,00,000 (flat, covers Annexure 3 + 4 combined)
-Eligibility: Total Asset Value must be ≤ ₹5,00,00,000
-
-CATEGORY A — Annexure 2 (Undisclosed foreign income)
-====================================================
-| FY      | Income (INR) | Tax @30% | Additional @30% | Total @60% |
-| ---     | ---          | ---      | ---             | ---        |
-| Total   |              |          |                 |            |
-
-GRAND TOTAL PAYABLE
-===================
-Category B/Annexure 3 fee:  ₹1,00,000
-Category A tax:             ₹[computed]
-TOTAL:                      ₹[sum]
-```
+## PHASE 6: Summary & Output
 
 ### Generate Form-Ready Excel
-Create an Excel file with sheets:
-1. **Annexure 4 Entries** — Full form fields: Issuer, Shares, Security, Market, Country, Held By, Cost (₹), Acquisition Date, Relevant AY, Residential Status, Rule 3(1)(c)(I) Value, Valuation Date, FMV, Asset Value
-2. **Annexure 3 Entries** — Same fields as Annexure 4 (only if NRI-acquired assets exist)
-3. **Annexure 2 Entries** — Dividend income entries (one per undisclosed FY)
-4. **Summary** — Total amounts, eligibility check, tax computation
-5. **Supporting Data** — Lot-level details, dividend breakdown by quarter
+
+The PRIMARY output is an Excel with sheets that have EXACT portal column headers:
+
+**Sheet 1: "Annexure 2 - Portal Ready"**
+Columns matching the exact portal field names:
+1. Sl. No.
+2. i. Relevant previous year
+3. ii. Residential status
+4. (a) Type of income
+5. (b) Country where income earned
+6. (c) Amount of income earned (₹)
+7. Tax @30% (reference only — auto-calculated on portal)
+8. Additional @30% (reference only — auto-calculated on portal)
+9. Total @60% (reference only — auto-calculated on portal)
+
+**Sheet 2: "Annexure 4 - Portal Ready"** (Schedule A5 — Shares & Securities)
+Columns matching the exact portal field names:
+1. Sl. No.
+2. Name of issuer
+3. Number of shares
+4. Type of security
+5. Market where quoted
+6. Country
+7. Name under which held
+8. Cost of acquisition (₹)
+9. Date of acquisition (DD/MM/YYYY)
+10. Relevant previous year
+11. Residential status
+12. Value under Rule 3(1)(c)(I)
+13. Date of valuation (always 31/03/2026)
+14. FMV per Rule 3
+15. Asset Value (reference only — auto-calculated as MAX of cost, Rule 3 value, FMV)
+
+**Sheet 3: "Annexure 3 - Portal Ready"** (only if NRI-acquired assets exist)
+Same columns as Annexure 4.
+
+**Sheet 4: "Summary"**
+- Total Category A tax payable
+- Total Category B fee
+- Grand total
+- Constants used (RBI rate, stock prices, valuation date)
+
+**Sheet 5: "Supporting Data"**
+- Lot-level details per stock
+- 1042-S dividend breakdown per CY per account
+- CY → AY mapping used
+
+### Key Principle
+The user should be able to open the Excel and type values from each row DIRECTLY into the portal form without any calculation or interpretation.
 
 ---
 
 ## PHASE 7: Filing Guidance
 
-### Form 1 Structure on IT Portal
-1. **Part A**: Auto-filled (PAN, name, address)
-2. **Part B**: Select categories (tick applicable ones)
-   - Category A: if undisclosed income exists
-   - Category B: if assets from taxed income not in Schedule FA
-   - Also check Annexure 3 if NRI-acquired assets apply
-3. **Annexure 1**: Undisclosed Assets (Category A) — skip unless assets themselves are undisclosed
-4. **Annexure 2**: Undisclosed Foreign Income (Category A) — for dividends
-5. **Annexure 3**: Assets acquired as NRI, not declared after becoming Resident
-6. **Annexure 4**: Assets from taxed income not in Schedule FA (Category B) — for stocks
-7. **Part C & D**: Auto-computed summary + amount payable
-8. **Verification**: E-verify
+### Step-by-Step Portal Navigation
+1. Go to https://www.incometax.gov.in → Login
+2. e-File → Income Tax Forms → FADS Form 1
+3. **Part A**: Auto-filled from PAN — verify name, address
+4. **Part B**: Tick the applicable categories:
+   - ☑ Category A (if undisclosed dividends exist)
+   - ☑ Category B (if assets from taxed income not in Schedule FA)
+5. **Annexure 2**: Click "Add" for each row in the Excel. Enter the 5 fields from each row.
+6. **Annexure 4**: Click "Add" for each row. Enter the 14 fields from each row.
+7. **Part C & D**: Review auto-calculated totals and amount payable
+8. **Upload Documents**: Attach ZIP with supporting documents
+9. **Verification**: E-verify the form
 
 ### Post-Filing
 - Form 1 → Form 2 (payment order issued within 1 month)
