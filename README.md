@@ -1,6 +1,6 @@
 # FADS 2026 / FAST-DS Computation Skill
 
-A skill that helps Indian tax residents compute and prepare their **FADS 2026** (Foreign Assets of Small Taxpayers Disclosure Scheme) filing for unreported foreign assets and income.
+An AI skill that helps Indian tax residents compute and prepare their **FADS 2026** (Foreign Assets of Small Taxpayers Disclosure Scheme) filing for unreported foreign assets and income. Works with Microsoft Scout, Claude Desktop, Cursor, VS Code, and any MCP-compatible AI assistant.
 
 ## Who Is This For?
 
@@ -20,14 +20,45 @@ Anyone in India who:
 | 4. Asset Valuation | Computes Annexure 4 values (stock FMV on 31-Mar-2026) |
 | 5. Income Computation | Computes Annexure 2 values (undisclosed dividend income) |
 | 6. Summary & Tax | Generates totals, tax payable, and a form-ready Excel file |
-| 7. Filing Guidance | Walks you through the IT portal form and post-filing steps |
+| 7. Browser-Assisted Filing | Optionally auto-fills the IT portal form via Playwright (saves as draft only) |
 
 ## Quick Start
 
-1. Copy `fads-2026.json` to your AI assistant's custom skills folder
+1. Copy the `fads-2026` folder to your AI assistant's custom skills folder
 2. Invoke the skill (e.g., `/fads-2026` or ask your assistant to run the FADS 2026 skill)
 3. Follow the prompts to upload your documents
-4. Review the computed values and form-ready output
+4. Review the computed values and form-ready Excel
+5. Optionally, let the skill fill the form on the IT portal (browser-assisted mode)
+
+## Compatibility
+
+| Platform | How to Use | Browser Filing? |
+|----------|-----------|----------------|
+| **Microsoft Scout** | Copy to `~/.scout/m-skills/fads-2026/` | ✅ Built-in |
+| **Claude Desktop** | Add `SKILL.md` as project knowledge | ✅ With Playwright MCP |
+| **Cursor / VS Code** | Add as context file | ✅ With Playwright MCP |
+| **Any MCP client** | Load as custom instructions | ✅ With Playwright MCP |
+
+### Playwright Setup (for browser-assisted filing outside Scout)
+```bash
+# Install Playwright MCP server
+npm install -g @playwright/mcp
+```
+
+Add to your MCP client config:
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest"]
+    }
+  }
+}
+```
+Reference: https://github.com/microsoft/playwright-mcp
+
+If Playwright is not available, the skill works in **manual mode** — generates an Excel and provides step-by-step instructions.
 
 ## Documents You'll Need
 

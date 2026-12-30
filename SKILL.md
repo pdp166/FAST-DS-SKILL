@@ -476,20 +476,116 @@ The user should be able to open the Excel and type values from each row DIRECTLY
 
 ---
 
-## PHASE 7: Filing Guidance
+## PHASE 7: Browser-Assisted Filing (Optional)
 
-### Step-by-Step Portal Navigation
+### Overview
+If the user wants help filling the form on the IT portal, the skill can use Playwright (browser automation) to:
+- ✅ Navigate to the FADS form page
+- ✅ Read and verify form fields
+- ✅ Fill entries from the computed Excel data
+- ✅ Save the draft
+- ❌ **NEVER submit or e-verify** — user must do this manually
+- ❌ **NEVER store, log, or remember credentials** (PAN password, OTP, etc.)
+
+### Prerequisites
+This skill uses browser automation (Playwright) for the optional browser-assisted filing mode.
+
+**Before using browser-assisted filing, check if Playwright is available. If not, install it automatically:**
+
+```
+# Check if Playwright MCP is available
+npx @playwright/mcp@latest --help
+
+# If the above fails, install it:
+npm install -g @playwright/mcp
+```
+
+**The skill should attempt to detect Playwright availability at the start of Phase 7. If not found:**
+1. Ask the user: "Browser-assisted filing requires Playwright. Would you like me to install it now?"
+2. If yes, run: `npm install -g @playwright/mcp`
+3. If the install fails or user declines, fall back to manual filing mode with the Excel
+
+**In Microsoft Scout:** Browser control is built-in. No installation needed.
+
+**Outside Scout (Claude Desktop, Cursor, VS Code, etc.):** Add Playwright MCP to your client config:
+```json
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest"]
+    }
+  }
+}
+```
+
+Reference: https://github.com/microsoft/playwright-mcp
+
+**If Playwright is not available and cannot be installed**, the skill falls back to manual filing mode — it generates the Excel and provides step-by-step instructions for the user to fill the form manually.
+
+### Browser-Assisted Flow
+
+**Step 1: User logs in manually**
+- Open https://www.incometax.gov.in in the browser
+- User enters PAN, password, and OTP themselves
+- Skill waits for user to confirm they are logged in
+- **NEVER type, capture, or store login credentials**
+
+**Step 2: Navigate to FADS Form**
+- Use Playwright to navigate: e-File → Income Tax Forms → FADS Form 1
+- If a draft exists, click "Resume Draft"
+- If no draft, click "File Now"
+- Take a snapshot to verify we're on the right page
+
+**Step 3: Fill Part B (Category Selection)**
+- Tick Category A if undisclosed dividends exist
+- Tick Category B if assets from taxed income not in Schedule FA
+- Snapshot to verify selections
+
+**Step 4: Fill Annexure 2 (Dividends)**
+For each entry from the computed Excel:
+1. Click "Add" button
+2. Select "Relevant previous year" from dropdown
+3. Select "Residential status" from dropdown
+4. Type "Dividend" in "Type of income"
+5. Select "UNITED STATES OF AMERICA" from "Country" dropdown
+6. Enter amount in "Amount of income earned (₹)"
+7. Click "Add" to save the entry
+8. **Show the user what was entered and ask for confirmation before proceeding to next entry**
+
+**Step 5: Fill Annexure 4 (Shares — Schedule A5)**
+For each entry from the computed Excel:
+1. Click "Add" button
+2. Fill all 14 fields from the Excel row
+3. Click "Add" to save
+4. **Show the user what was entered and ask for confirmation**
+
+**Step 6: Save Draft**
+- After all entries are filled, click "Save Draft"
+- Take a final snapshot showing the summary (Part C & D)
+- Tell the user: "Draft saved. Review all entries, then Submit and E-verify when ready."
+
+### Safety Rules for Browser Automation
+1. **NEVER submit the form** — only save as draft
+2. **NEVER e-verify** — user must do this manually
+3. **NEVER store, log, or remember credentials** — PAN password, OTP, Aadhaar, etc. must not be stored in memory, files, or conversation history
+4. **NEVER type credentials** — user always enters login details themselves
+5. **Always confirm with user** before each major action (filling entries, saving draft)
+6. **Always snapshot** after each step so user can verify
+7. If the portal session expires, ask user to re-login — do not attempt to re-authenticate
+8. If any field value looks wrong during filling, STOP and ask the user
+
+### Manual Filing (Default)
+If browser automation is not available or the user prefers manual entry:
 1. Go to https://www.incometax.gov.in → Login
 2. e-File → Income Tax Forms → FADS Form 1
 3. **Part A**: Auto-filled from PAN — verify name, address
-4. **Part B**: Tick the applicable categories:
-   - ☑ Category A (if undisclosed dividends exist)
-   - ☑ Category B (if assets from taxed income not in Schedule FA)
+4. **Part B**: Tick the applicable categories
 5. **Annexure 2**: Click "Add" for each row in the Excel. Enter the 5 fields from each row.
 6. **Annexure 4**: Click "Add" for each row. Enter the 14 fields from each row.
 7. **Part C & D**: Review auto-calculated totals and amount payable
 8. **Upload Documents**: Attach ZIP with supporting documents
-9. **Verification**: E-verify the form
+9. **Save Draft** → Review → Submit and E-verify when ready
 
 ### Post-Filing
 - Form 1 → Form 2 (payment order issued within 1 month)
@@ -514,3 +610,5 @@ Prepare a ZIP file containing:
 4. Only ONE Form 1 can be filed (Q84) — but can be refiled before Form 2 is issued
 5. Once Form 2 is issued, the declaration is final
 6. For AYs where revised returns are still possible (within time limit), consider filing revised ITR instead of FADS — it's FREE vs paying FADS tax
+7. **NEVER store user credentials** — PAN passwords, OTPs, Aadhaar numbers must never be saved to memory, files, or conversation history
+8. **NEVER submit or e-verify** — only save as draft; final submission is always the user's action
