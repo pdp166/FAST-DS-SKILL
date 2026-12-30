@@ -131,8 +131,51 @@ Extract per lot:
 - Acquisition date
 - Number of shares
 - Cost basis per share (USD)
-- Type (RSU/ESPP/Purchase) → maps to Security type
+- Type (RSU/ESPP/Purchase/DRIP) → maps to Security type AND Category
 - Grant ID if available
+
+CRITICAL: Identify the SOURCE of each lot:
+- "DO" / "RSU" / "Restricted Stock" → Employer RSU vest → Category B
+- "SP" / "ESPP" / "Employee Purchase" → Employer ESPP purchase → Category B
+- "DR" / "DRIP" / "Dividend Reinvestment" → Bought with dividends → see DRIP rules below
+- "Buy" / "Purchase" → Manual purchase → need to verify source of funds
+```
+
+### Step 2.5 — DRIP (Dividend Reinvestment) Detection
+
+**Ask the user:** "Were any of your dividends automatically reinvested to buy more shares (DRIP)?"
+
+If the user is unsure, check the brokerage documents:
+- **Fidelity open lots CSV**: Look for Type = "DR" or description containing "Reinvest"
+- **E*Trade lot details**: Look for Type = "Dividend Reinvestment"  
+- **Client statements**: Look for transactions labeled "Dividend Reinvestment" vs "Qualified Dividend" (cash)
+- **If all dividends show as cash payments** (no reinvestment transactions) → No DRIP
+
+**If DRIP exists, it changes the entire computation:**
+
+Shares bought via DRIP using **undisclosed** dividends → **Category A** (NOT Category B!)
+- Because the source of funds was untaxed income
+- Per FAQ Q70: "Since the foreign asset has undisclosed income embedded in it, the declaration cannot be made under Category B"
+- These shares are valued at FMV on 31-Mar-2026 like any other share
+
+**Anti-double-counting rule (Rule 3(3)):**
+When dividends were reinvested into shares:
+```
+Category A total = FMV of DRIP shares + (Total dividends before US tax − Amount reinvested)
+```
+This prevents counting the same money as both dividend income AND share value.
+
+**Example:**
+- Dividends earned: $1,350 (before US tax)
+- US tax withheld: $337.50
+- Net received and reinvested: $1,012.50 → bought 11.5 shares
+- FMV of 11.5 shares on 31-Mar-2026: $1,357
+- Category A = $1,357 + ($1,350 − $1,012.50) = $1,694.50 × ₹94.6543 = ₹1,60,392
+- Tax at 60% = ₹96,236
+
+**If NO DRIP:** All dividends stayed as cash → simpler calculation:
+```
+Category A = Total dividends before US tax × ₹94.6543
 ```
 
 ### Step 2.3 — Parse AIS Reports
@@ -194,6 +237,27 @@ However, some CAs advise that if total foreign asset value never crossed ₹20 l
 - Limit: Up to ₹1 Crore
 - NO DTAA credit allowed (FAQ Q87)
 - Use: **Annexure 2** of Form 1
+- **Also includes**: Shares bought with undisclosed income (DRIP shares from untaxed dividends)
+
+**Category A — Shares from DRIP (Dividend Reinvestment)**
+- If dividends were reinvested to buy more shares AND those dividends were never reported in ITR:
+- The DRIP shares go in **Category A** (NOT Category B!) — because the source of funds was untaxed income
+- Per FAQ Q70: asset bought from undisclosed income cannot go in Category B
+- Value = FMV of DRIP shares on 31-Mar-2026
+- Apply Rule 3(3) anti-double-counting: reduce dividend amount by the amount reinvested
+
+**Quick Reference — What Goes Where:**
+
+| Item | Category | Annexure |
+|------|----------|----------|
+| RSU shares (taxed as salary) | B | 4 |
+| ESPP shares (from taxed salary) | B | 4 |
+| Shares bought by sending taxed salary abroad | B | 4 |
+| Dividends not shown in any return (kept as cash) | A | 2 |
+| Shares bought with undisclosed dividends (DRIP) | A | 1 or 2 |
+| Shares bought with dividends that WERE reported in ITR | B | 4 |
+| Capital gains on sale not shown in any return | A | 2 |
+| Shares acquired while NRI, not declared after becoming resident | — | 3 |
 
 **Category — NRI-turned-Resident (Annexure 3)**
 - Applies when: User was a Non-Resident Indian (NRI) or RNOR when they acquired foreign assets, later became Resident, and did NOT declare those pre-existing assets in Schedule FA after becoming Resident
@@ -394,6 +458,60 @@ This is simpler than splitting quarterly dividends across Indian FYs, and matche
 - **Q87**: NO DTAA tax credit under FADS — cannot offset US tax paid
 - **Q82-83**: Category B ₹1L fee covers ALL assets, ALL years (not per asset)
 - Dividends are INCOME, not assets — they go in Annexure 2 (Category A), not Annexure 4
+- **Capital gains** from sold shares not reported in ITR are also undisclosed income → Category A
+
+### Handling Sold Shares
+
+If the user sold foreign shares and did NOT report the capital gains in their ITR:
+
+**Step 1: Detect sales from brokerage documents**
+- Look for "Sold" transactions in client statements
+- Check lot details for shares no longer held
+- Compare total shares acquired vs currently held — difference = sold
+
+**Step 2: Compute capital gain**
+```
+Capital Gain = Sale Proceeds − Cost of Shares Sold (FIFO basis)
+Convert to INR: Capital Gain (USD) × ₹94.6543
+```
+
+**Step 3: Check if already reported**
+- Check ITR for that year — does it have Schedule CG (Capital Gains)?
+- If ITR-1 was filed that year → definitely NOT reported (ITR-1 has no capital gains)
+- Check AIS for that year — does it show the sale under "Sale of securities"?
+
+**Step 4: User decision**
+Present the capital gain amount and tax @ 60% to the user. Let them decide:
+- If AIS clearly shows the data → recommend declaring
+- If AIS doesn't show it and amounts are small → user may choose to skip (risk-based decision)
+- Always note: "Consult your CA for a risk assessment on whether to include unreported capital gains"
+
+**Valuation of sold shares in Annexure 4:**
+Shares sold before 31-Mar-2026 are valued at the **higher of cost and sale proceeds** (not FMV on valuation date, since the shares no longer exist).
+
+### Handling DRIP (Dividend Reinvestment)
+
+If dividends were reinvested to buy more shares:
+
+**Step 1: Identify DRIP shares from lot details**
+- Fidelity: Type = "DR" or "Reinvest"
+- E*Trade: Type = "Dividend Reinvestment"
+
+**Step 2: Determine category**
+- DRIP shares from **undisclosed** dividends → **Category A** (not B!)
+- DRIP shares from dividends that **were reported** in ITR → Category B
+
+**Step 3: Apply anti-double-counting (Rule 3(3))**
+```
+Category A total = FMV of DRIP shares on 31-Mar-2026
+                 + (Total dividends before US tax − Amount reinvested)
+```
+This prevents the same money being counted as both dividend income AND share value.
+
+**Step 4: Keep DRIP shares separate from employer shares**
+- Employer RSU/ESPP shares → Annexure 4 (Category B)
+- DRIP shares from undisclosed dividends → Annexure 2 or 1 (Category A)
+- Never mix them in the same entry
 
 ### Exact Portal Fields for Annexure 2 (5 fields per entry)
 
